@@ -87,6 +87,10 @@ class ReferenceItem(BaseModel):
     authority: str = ""
     effective_from: str = ""
     version: str = "1.0"
+    parent_code: str = ""
+    is_heading: bool = False
+    level: int = 1
+    full_description: str = ""
     active: bool = True
     rate_history: list[dict[str, Any]] = []
     created_at: datetime = Field(default_factory=lambda: datetime.now().replace(tzinfo=None))
@@ -105,6 +109,8 @@ class ReferenceItemCreate(BaseModel):
     year: str = ""
     authority: str = ""
     effective_from: str = ""
+    parent_code: str = ""
+    is_heading: bool = False
 
 
 class MasterRecord(BaseModel):
@@ -153,6 +159,9 @@ class ReferenceItemPatch(BaseModel):
     base_rate: float | None = None
     description: str | None = None
     unit: str | None = None
+    parent_code: str | None = None
+    is_heading: bool | None = None
+    chapter: str | None = None
     specification: str | None = None
     category: str | None = None
     active: bool | None = None

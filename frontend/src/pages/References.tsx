@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, Upload } from "lucide-react";
+import { Download, Loader2, Plus, Upload } from "lucide-react";
 import { apiGet, apiPost, apiPatch, apiUpload } from "@/lib/api";
 import { inr, titleize } from "@/lib/format";
 import { useHasPermission } from "@/lib/session";
@@ -36,10 +36,10 @@ export default function References() {
   const importRefs = useMutation({
     mutationFn: () => {
       if (!importFile) throw new Error("Choose an .xlsx or .csv file");
-      return apiUpload<{ imported: number; skipped: number }>(`/references/import?source=${encodeURIComponent(importSource)}`, (() => { const fd = new FormData(); fd.append("file", importFile); return fd; })());
+      return apiUpload<{ imported: number; skipped: number; warnings?: string[] }>(`/references/import?source=${encodeURIComponent(importSource)}`, (() => { const fd = new FormData(); fd.append("file", importFile); return fd; })());
     },
     onSuccess: (r) => {
-      toast.success(`Imported ${r.imported} items (skipped ${r.skipped})`);
+      toast.success(`Imported ${r.imported} items (skipped ${r.skipped})${r.warnings?.length ? ` · ${r.warnings.length} warnings — see Import history` : ""}`);
       setImportOpen(false);
       setImportFile(null);
       qc.invalidateQueries({ queryKey: ["references"] });
@@ -65,6 +65,7 @@ export default function References() {
         subtitle="Version-controlled master rates with effective dates — the matching target for every uploaded document"
         actions={can("reference:write") && (
           <>
+            <a href="/api/references/template.xlsx" data-testid="sor-template-download"><Button variant="outline"><Download className="mr-1.5 h-4 w-4" /> Upload format</Button></a>
             <Dialog open={importOpen} onOpenChange={setImportOpen}>
               <DialogTrigger render={<Button variant="outline" data-testid="reference-import-button" />}>
                 <Upload className="mr-1.5 h-4 w-4" /> Import schedule
@@ -73,7 +74,7 @@ export default function References() {
                 <DialogHeader><DialogTitle>Import SOR/DSR schedule</DialogTitle></DialogHeader>
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label>Spreadsheet (.xlsx / .csv) with columns: code, description, unit, quantity, rate</Label>
+                    <Label>Spreadsheet (.xlsx / .csv) — use the "Upload format" template (Item Code, Parent Code, Description, Unit, Rate…)</Label>
                     <Input type="file" onChange={(e) => setImportFile(e.target.files?.[0] ?? null)} data-testid="reference-import-file" />
                   </div>
                   <div className="space-y-1.5">

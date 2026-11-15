@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown, ChevronRight, Download, Upload } from "lucide-react";
-import { apiGet, apiUpload } from "@/lib/api";
+import { apiGet, apiPatch, apiUpload } from "@/lib/api";
 import { fmtDate, inr } from "@/lib/format";
 import { useHasPermission } from "@/lib/session";
 import { LoadingRows, StatusBadge } from "@/components/erp";
@@ -45,12 +45,12 @@ function Tree({ items }: { items: ReferenceItem[] }) {
               </button>
               {open[`${src}|${ch}`] ? (
                 <ul className="pb-2 pl-5">
-                  {list.map((i) => (
-                    <li key={i.id} className="flex gap-3 py-0.5 text-xs">
-                      <span className="w-16 shrink-0 font-mono font-semibold">{i.item_code}</span>
+                  {[...list].sort((a, b) => a.item_code.localeCompare(b.item_code, undefined, { numeric: true })).map((i) => (
+                    <li key={i.id} className={`flex gap-3 py-0.5 text-xs ${i.is_heading ? "font-semibold" : ""}`} style={{ paddingLeft: `${((i.level || 1) - 1) * 18}px` }}>
+                      <span className="w-20 shrink-0 font-mono font-semibold">{i.item_code}</span>
                       <span className="flex-1">{i.description}</span>
-                      <span className="w-14 shrink-0 text-muted-foreground">{i.unit}</span>
-                      <span className="w-24 shrink-0 text-right font-mono">{inr(i.base_rate)}</span>
+                      <span className="w-14 shrink-0 text-muted-foreground">{i.is_heading ? "" : i.unit}</span>
+                      <span className={`w-24 shrink-0 text-right font-mono ${!i.is_heading && !i.base_rate ? "font-bold text-red-600" : ""}`}>{i.is_heading ? "" : inr(i.base_rate)}</span>
                     </li>
                   ))}
                 </ul>
@@ -59,6 +59,70 @@ function Tree({ items }: { items: ReferenceItem[] }) {
           )) : null}
         </div>
       ))}
+    </div>
+  );
+}
+
+function ZeroRate() {
+  const qc = useQueryClient();
+  const can = useHasPermission();
+  const [src, setSrc] = useState("all");
+  const zero = useQuery({ queryKey: ["sor-zero", src], queryFn: () => apiGet<ReferenceItem[]>(`/references?zero_rate=true&limit=2000${src !== "all" ? `&source=${encodeURIComponent(src)}` : ""}`) });
+  const all = useQuery({ queryKey: ["references", "all-for-parent"], queryFn: () => apiGet<ReferenceItem[]>("/references?limit=5000") });
+  const [edit, setEdit] = useState<Record<string, { rate: string; unit: string; parent: string }>>({});
+  const save = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => apiPatch<ReferenceItem>(`/references/${id}`, body),
+    onSuccess: (r) => { toast.success(`${r.item_code} updated`); for (const k of ["sor-zero", "references", "sor-validation"]) qc.invalidateQueries({ queryKey: [k] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const rows = zero.data ?? [];
+  const sources = Array.from(new Set(rows.map((r) => r.source)));
+  const writer = can("reference:write");
+  return (
+    <div className="space-y-3" data-testid="sor-zero-rate">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="text-xs text-muted-foreground"><b className="text-red-700">{rows.length}</b> payable items have zero / missing rate. Set the rate & unit, attach the item under a parent, or mark it as a parent heading (headings need no rate).</p>
+        <Pick value={src} onChange={setSrc} testid="sor-zero-source" className="w-56" options={[{ value: "all", label: "All schedules" }, ...sources.map((s) => ({ value: s, label: s }))]} />
+      </div>
+      {zero.isLoading ? <LoadingRows /> : (
+        <div className="overflow-x-auto rounded-md border bg-white">
+          <Table>
+            <TableHeader><TableRow className="bg-[#F1F5F9]"><TableHead>Code</TableHead><TableHead className="min-w-64">Description (with parent)</TableHead><TableHead className="w-24">Unit</TableHead><TableHead className="w-28">Rate ₹</TableHead><TableHead className="min-w-52">Parent item</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {rows.map((r) => {
+                const e = edit[r.id] ?? { rate: "", unit: r.unit ?? "", parent: r.parent_code ?? "" };
+                const set = (p: Partial<typeof e>) => setEdit({ ...edit, [r.id]: { ...e, ...p } });
+                const parents = (all.data ?? []).filter((x) => x.source === r.source && x.id !== r.id);
+                return (
+                  <TableRow key={r.id} data-testid={`sor-zero-row-${r.item_code}`}>
+                    <TableCell className="font-mono text-xs font-semibold">{r.item_code}<span className="block text-[10px] font-normal text-muted-foreground">{r.source}</span></TableCell>
+                    <TableCell className="max-w-96 whitespace-normal text-xs">{r.full_description || r.description}</TableCell>
+                    <TableCell><Input className="h-8" value={e.unit} disabled={!writer} onChange={(ev) => set({ unit: ev.target.value })} data-testid={`sor-zero-unit-${r.item_code}`} /></TableCell>
+                    <TableCell><Input className="h-8" type="number" placeholder="0.00" value={e.rate} disabled={!writer} onChange={(ev) => set({ rate: ev.target.value })} data-testid={`sor-zero-rate-${r.item_code}`} /></TableCell>
+                    <TableCell>
+                      <Pick value={e.parent} onChange={(v) => set({ parent: v })} testid={`sor-zero-parent-${r.item_code}`} className=""
+                        options={[{ value: "", label: "— Top level (no parent)" }, ...parents.map((x) => ({ value: x.item_code, label: `${x.item_code} · ${x.description.slice(0, 50)}${x.is_heading ? " (heading)" : ""}` }))]} />
+                    </TableCell>
+                    <TableCell className="space-x-1 whitespace-nowrap text-right">
+                      {writer ? <>
+                        <Button size="xs" disabled={save.isPending} data-testid={`sor-zero-save-${r.item_code}`}
+                          onClick={() => {
+                            const body: Record<string, unknown> = { parent_code: e.parent, unit: e.unit };
+                            if (Number(e.rate) > 0) body.base_rate = Number(e.rate);
+                            else if (e.parent === (r.parent_code ?? "") && e.unit === (r.unit ?? "")) { toast.error("Enter a rate greater than 0, or change the parent"); return; }
+                            save.mutate({ id: r.id, body });
+                          }}>Save</Button>
+                        <Button size="xs" variant="outline" disabled={save.isPending} onClick={() => save.mutate({ id: r.id, body: { is_heading: true, unit: "", parent_code: e.parent } })} data-testid={`sor-zero-heading-${r.item_code}`}>Make parent heading</Button>
+                      </> : null}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              {!rows.length ? <TableRow><TableCell colSpan={6} className="py-6 text-center text-sm text-emerald-700">All payable items have a rate.</TableCell></TableRow> : null}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   );
 }
@@ -180,13 +244,15 @@ export default function SorTools({ items, sources }: { items: ReferenceItem[]; s
   return (
     <div className="rounded-lg border bg-[#F8FAFC] p-4" data-testid="sor-tools">
       <h3 className="mb-3 font-heading text-sm font-bold">SOR master tools</h3>
-      <Tabs defaultValue="tree">
+      <Tabs defaultValue="zero">
         <TabsList className="flex flex-wrap">
+          <TabsTrigger value="zero" data-testid="sor-tab-zero">Zero-rate verification</TabsTrigger>
           <TabsTrigger value="tree" data-testid="sor-tab-tree">Chapter tree</TabsTrigger>
           <TabsTrigger value="validation" data-testid="sor-tab-validation">Validation audit</TabsTrigger>
           <TabsTrigger value="compare" data-testid="sor-tab-compare">Compare editions</TabsTrigger>
           <TabsTrigger value="history" data-testid="sor-tab-history">Import history & backup</TabsTrigger>
         </TabsList>
+        <TabsContent value="zero"><ZeroRate /></TabsContent>
         <TabsContent value="tree"><Tree items={items} /></TabsContent>
         <TabsContent value="validation"><Validation /></TabsContent>
         <TabsContent value="compare"><Compare sources={sources} /></TabsContent>

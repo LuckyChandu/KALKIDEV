@@ -453,6 +453,10 @@ export interface ReferenceItem {
   authority: string;
   effective_from: string;
   version: string;
+  parent_code: string;
+  is_heading: boolean;
+  level: number;
+  full_description: string;
   active: boolean;
   rate_history: { rate: number; effective_from: string; changed_by: string; changed_at: string }[];
   created_at: string;

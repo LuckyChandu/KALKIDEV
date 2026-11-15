@@ -331,9 +331,9 @@ export default function BoqTab({ projectId, department = "", can }: { projectId:
               <Input className="mt-1.5" placeholder="Search descriptions, item codes…" value={refSearch} onChange={(e) => setRefSearch(e.target.value)} data-testid="sor-search-input" />
               <div className="mt-2 max-h-36 space-y-1 overflow-auto">
                 {refs.data?.slice(0, 30).map((r) => (
-                  <button key={r.id} className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-[#E0F2FE]" data-testid={`sor-option-${r.id}`}
-                    onClick={() => setForm((f) => ({ ...f, department_item_code: r.item_code, description: r.description, unit: r.unit, approved_rate: String(r.base_rate), sor_ref: `${r.source} ${r.item_code}` }))}>
-                    <span className="font-mono">[{r.item_code}]</span> {r.description} · {r.unit} · <span className="font-mono">{inr(r.base_rate)}</span>
+                  <button key={r.id} disabled={r.is_heading} className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-[#E0F2FE] disabled:cursor-default disabled:font-semibold disabled:text-slate-500 disabled:hover:bg-transparent" data-testid={`sor-option-${r.id}`}
+                    onClick={() => setForm((f) => ({ ...f, department_item_code: r.item_code, description: r.full_description || r.description, unit: r.unit, approved_rate: String(r.base_rate), sor_ref: `${r.source} ${r.item_code}` }))}>
+                    <span className="font-mono">[{r.item_code}]</span> {r.full_description || r.description} {r.is_heading ? "· (parent heading)" : <>· {r.unit} · <span className="font-mono">{inr(r.base_rate)}</span></>}
                   </button>
                 ))}
               </div>
