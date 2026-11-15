@@ -8,6 +8,7 @@ import { useHasPermission } from "@/lib/session";
 import { LoadingRows, PageHeader, StatCard, StatusBadge } from "@/components/erp";
 import { Field, Pick } from "@/components/Pick";
 import StockTab from "@/components/project/StockTab";
+import PurchaseRequests from "@/components/project/PurchaseRequests";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -153,7 +154,9 @@ export default function Gst() {
           <TabsTrigger value="purchase" data-testid="gst-tab-purchase">Purchase register (ITC)</TabsTrigger>
           <TabsTrigger value="3b" data-testid="gst-tab-3b">GSTR-3B summary</TabsTrigger>
           <TabsTrigger value="stock" data-testid="gst-tab-stock">Inventory</TabsTrigger>
+          <TabsTrigger value="prs" data-testid="gst-tab-prs">Purchase requests</TabsTrigger>
         </TabsList>
+        <TabsContent value="prs"><PurchaseRequests /></TabsContent>
         <TabsContent value="all">{invoices.isLoading ? <LoadingRows /> : <Register rows={rows} />}</TabsContent>
         <TabsContent value="sales"><Register rows={rows.filter((r) => r.invoice_type === "sales")} /></TabsContent>
         <TabsContent value="purchase"><Register rows={rows.filter((r) => r.invoice_type === "purchase")} /></TabsContent>

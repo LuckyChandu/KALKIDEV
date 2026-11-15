@@ -682,7 +682,23 @@ export interface GstSummary {
   month: string; output: GstHeads; itc: GstHeads; net_payable: { cgst: number; sgst: number; igst: number; total: number };
   itc_carry_forward: { cgst: number; sgst: number; igst: number }; sales_by_rate: { gst_rate: number; taxable: number; tax: number }[];
 }
-export interface StockRow { project_id: string; material_id: string; material_name: string; unit: string; received: number; issued: number; balance: number; avg_rate: number; value: number; in_value: number; min_qty: number; low: boolean; shortfall: number }
+export interface StockRow { project_id: string; material_id: string; material_name: string; unit: string; received: number; issued: number; balance: number; avg_rate: number; value: number; in_value: number; min_qty: number; low: boolean; shortfall: number; open_pr_no: string }
 export interface StockAlert extends StockRow { project_code: string }
 export interface StockLevelSet { project_id: string; material_id: string; min_qty: number }
 export interface StockMove { id: string; project_id: string; material_id: string; material_name: string; unit: string; move_type: "in" | "out"; qty: number; rate: number; value: number; date: string; ref: string; remarks: string; created_by_name: string }
+
+export interface PurchaseRequest {
+  id: string; pr_no: string; project_id: string; project_code: string; material_id: string; material_name: string; unit: string;
+  qty: number; received_qty: number; required_by: string; remarks: string; source: "manual" | "reorder_alert";
+  status: "pending" | "approved" | "rejected" | "received"; requested_by_name: string; created_at: string;
+  decided_by_name: string; decided_at: string | null; last_receipt_ref: string;
+}
+export interface PurchaseRequestCreate { project_id: string; material_id: string; qty: number; required_by?: string; remarks?: string; source: "manual" | "reorder_alert" }
+export interface MaterialNorm { id: string; project_id: string; boq_item_id: string; material_id: string; material_name: string; qty_per_unit: number; boq_serial: number; boq_description: string; boq_unit: string }
+export interface NormSuggestion { boq_item_id: string; boq_serial: number; material_id: string; material_name: string; qty_per_unit: number; component: string; component_unit: string; rate_analysis: string }
+export interface ConsumptionLine { boq_serial: number; boq_description: string; boq_unit: string; executed_qty: number; qty_per_unit: number; theoretical: number }
+export interface ConsumptionRow {
+  material_id: string; material_name: string; unit: string; theoretical: number; issued: number; variance: number;
+  variance_pct: number | null; status: "wastage" | "under_issued" | "no_norm" | "within_limit" | "no_progress"; lines: ConsumptionLine[];
+}
+export interface ConsumptionReport { tolerance_pct: number; rows: ConsumptionRow[] }

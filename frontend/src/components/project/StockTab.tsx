@@ -10,6 +10,7 @@ import { Field, Pick } from "@/components/Pick";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { MasterRecord, StockLevelSet, StockMove, StockRow } from "@/lib/types";
+import PurchaseRequests, { RaisePrButton } from "@/components/project/PurchaseRequests";
 
 const EMPTY = { material_id: "", move_type: "out", qty: "", rate: "", date: "", ref: "", remarks: "" };
 
@@ -68,6 +69,8 @@ export default function StockTab({ projectId, can }: { projectId: string; can: (
                     <TableCell className="text-xs font-medium">
                       {s.material_name}
                       {s.low ? <span className="ml-2 inline-flex items-center gap-1 rounded border border-red-200 bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700" data-testid={`stock-low-${s.material_id}`}><AlertTriangle className="h-3 w-3" />Reorder · short {num(s.shortfall)}</span> : null}
+                      {s.low && s.open_pr_no ? <span className="ml-1.5 font-mono text-[10px] text-sky-700" data-testid={`stock-open-pr-${s.material_id}`}>{s.open_pr_no} open</span> : null}
+                      {s.low && !s.open_pr_no && can("inventory:write") ? <span className="ml-1.5"><RaisePrButton projectId={projectId} materialId={s.material_id} shortfall={s.shortfall} testid={`stock-raise-pr-${s.material_id}`} /></span> : null}
                     </TableCell>
                     <TableCell className="text-right font-mono text-xs">{num(s.received)} {s.unit}</TableCell>
                     <TableCell className="text-right font-mono text-xs">{num(s.issued)}</TableCell>
@@ -106,6 +109,8 @@ export default function StockTab({ projectId, can }: { projectId: string; can: (
           </div>
         </div>
       ) : null}
+
+      <PurchaseRequests projectId={projectId} />
 
       <div className="rounded-lg border bg-white">
         <h3 className="border-b px-4 py-3 font-heading text-sm font-bold">Stock ledger</h3>

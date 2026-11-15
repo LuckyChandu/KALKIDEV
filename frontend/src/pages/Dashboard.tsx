@@ -8,6 +8,7 @@ import { apiGet } from "@/lib/api";
 import { fmtMonth, inr, inrCompact, num, titleize } from "@/lib/format";
 import { useHasPermission } from "@/lib/session";
 import { PackageX } from "lucide-react";
+import { RaisePrButton } from "@/components/project/PurchaseRequests";
 import { LoadingRows, PageHeader, Progress, StatCard, StatusBadge } from "@/components/erp";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -31,6 +32,8 @@ function StockAlerts() {
           <Link key={`${r.project_id}-${r.material_id}`} to={`/projects/${r.project_id}`} data-testid={`stock-alert-${r.material_id}`}
             className="rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs text-red-900 transition-colors duration-150 hover:bg-red-100">
             <span className="font-mono font-semibold">{r.project_code}</span> · {r.material_name} — {num(r.balance)} {r.unit} left (min {num(r.min_qty)})
+            {r.open_pr_no ? <span className="ml-1.5 font-mono text-[10px] text-sky-700">{r.open_pr_no} open</span>
+              : can("inventory:write") ? <span className="ml-1.5"><RaisePrButton projectId={r.project_id} materialId={r.material_id} shortfall={r.shortfall} testid={`dashboard-raise-pr-${r.material_id}`} /></span> : null}
           </Link>
         ))}
       </div>

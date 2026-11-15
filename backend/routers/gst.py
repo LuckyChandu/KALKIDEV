@@ -49,6 +49,20 @@ async def _insert_move(user: dict[str, Any], project_id: str, material: dict[str
            "qty": qty(q), "rate": money(rate), "value": line_amount(q, rate), "date": date or today_iso(),
            "ref": ref[:80], "remarks": remarks[:300], "created_by_name": user["name"], "created_at": now()}
     await db.stock_moves.insert_one(dict(doc))
+    if move_type == "in":  # a receipt fulfils open purchase requests for this material, oldest first
+        left = D(doc["qty"])
+        async for pr in db.purchase_requests.find({"project_id": project_id, "material_id": material["id"],
+                                                    "status": {"$in": ["pending", "approved"]}}).sort("created_at", 1):
+            if left <= 0:
+                break
+            need = D(pr["qty"]) - D(pr.get("received_qty", 0))
+            take = min(need, left)
+            left -= take
+            got = qty(D(pr.get("received_qty", 0)) + take)
+            upd: dict[str, Any] = {"received_qty": got, "last_receipt_ref": doc["ref"]}
+            if got >= pr["qty"]:
+                upd |= {"status": "received", "received_at": now()}
+            await db.purchase_requests.update_one({"id": pr["id"]}, {"$set": upd})
     return doc
 
 
@@ -227,6 +241,8 @@ async def stock(project_id: str = "", user: dict[str, Any] = Depends(require("in
     for k, lv in levels.items():  # a minimum set on a material never received still counts (balance 0)
         agg.setdefault(k, {"project_id": k[0], "material_id": k[1], "material_name": lv["material_name"], "unit": "",
                            "received": D(0), "issued": D(0), "in_value": D(0)})
+    open_prs = {(r["project_id"], r["material_id"]): r["pr_no"] async for r in db.purchase_requests.find(
+        {"project_id": {"$in": ids}, "status": {"$in": ["pending", "approved"]}}, {"project_id": 1, "material_id": 1, "pr_no": 1})}
     out = []
     for k, a in agg.items():
         avg = a["in_value"] / a["received"] if a["received"] else D(0)
@@ -235,7 +251,8 @@ async def stock(project_id: str = "", user: dict[str, Any] = Depends(require("in
         out.append({**a, "received": qty(a["received"]), "issued": qty(a["issued"]), "balance": qty(bal),
                     "avg_rate": money(avg), "value": money(bal * avg), "in_value": money(a["in_value"]),
                     "min_qty": min_qty, "low": min_qty > 0 and qty(bal) <= min_qty,
-                    "shortfall": qty(max(D(0), D(min_qty) - bal)) if min_qty > 0 else 0.0})
+                    "shortfall": qty(max(D(0), D(min_qty) - bal)) if min_qty > 0 else 0.0,
+                    "open_pr_no": open_prs.get(k, "")})
     return sorted(out, key=lambda r: r["material_name"])
 
 

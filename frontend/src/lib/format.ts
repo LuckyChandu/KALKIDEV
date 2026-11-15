@@ -79,6 +79,12 @@ export const STATUS_TONE: Record<string, string> = {
   write: "bg-emerald-50 text-emerald-800 border-emerald-200",
   purchase: "bg-amber-50 text-amber-800 border-amber-200",
   sales: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  received: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  wastage: "bg-red-50 text-red-700 border-red-200",
+  under_issued: "bg-amber-50 text-amber-800 border-amber-200",
+  within_limit: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  no_norm: "bg-slate-100 text-slate-600 border-slate-200",
+  no_progress: "bg-slate-100 text-slate-600 border-slate-200",
   in: "bg-emerald-50 text-emerald-800 border-emerald-200",
   out: "bg-amber-50 text-amber-800 border-amber-200",
 };

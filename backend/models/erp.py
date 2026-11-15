@@ -819,3 +819,19 @@ class StockLevelSet(BaseModel):
     project_id: str
     material_id: str
     min_qty: float
+
+
+class PurchaseRequestCreate(BaseModel):
+    project_id: str
+    material_id: str
+    qty: float
+    required_by: str = ""
+    remarks: str = ""
+    source: str = "manual"  # manual | reorder_alert
+
+
+class MaterialNormCreate(BaseModel):
+    project_id: str
+    boq_item_id: str
+    material_id: str
+    qty_per_unit: float

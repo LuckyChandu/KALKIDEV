@@ -16,6 +16,7 @@ import TasksTab from "@/components/project/TasksTab";
 import SubcontractTab from "@/components/project/SubcontractTab";
 import StockTab from "@/components/project/StockTab";
 import AccessTab from "@/components/project/AccessTab";
+import ConsumptionCheck from "@/components/project/ConsumptionCheck";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -334,7 +335,7 @@ export default function ProjectWorkspace() {
         <TabsContent value="registers"><ProjectRegistersTab projectId={p.id} /></TabsContent>
         <TabsContent value="tasks"><TasksTab projectId={p.id} boq={boq} can={can} /></TabsContent>
         {can("subcontract:read") ? <TabsContent value="subcontracts"><SubcontractTab projectId={p.id} boq={boq} can={can} /></TabsContent> : null}
-        {can("inventory:read") ? <TabsContent value="stock"><StockTab projectId={p.id} can={can} /></TabsContent> : null}
+        {can("inventory:read") ? <TabsContent value="stock"><div className="space-y-6"><StockTab projectId={p.id} can={can} /><ConsumptionCheck projectId={p.id} boq={boq} can={can} /></div></TabsContent> : null}
         {can("user:manage") ? <TabsContent value="access"><AccessTab projectId={p.id} /></TabsContent> : null}
       </Tabs>
     </div>

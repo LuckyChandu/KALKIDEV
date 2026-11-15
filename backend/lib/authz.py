@@ -50,7 +50,7 @@ ALL_PERMS = {
     "register:read", "register:write",
     "report:export", "user:manage", "config:manage", "audit:read",
     "task:write", "subcontract:read", "subcontract:write", "subcontract:approve",
-    "gst:read", "gst:write", "inventory:read", "inventory:write",
+    "gst:read", "gst:write", "inventory:read", "inventory:write", "purchase:approve",
 }
 
 # Company-internal reads that external parties (contractor / client / viewer) must not get.
@@ -94,8 +94,8 @@ ROLE_PERMS: dict[str, set[str]] = {
 }
 
 _EXTRA: dict[str, set[str]] = {
-    "project_manager": {"task:write", "subcontract:write", "subcontract:approve", "inventory:write"},
-    "executive_engineer": {"task:write", "subcontract:write", "subcontract:approve", "inventory:write"},
+    "project_manager": {"task:write", "subcontract:write", "subcontract:approve", "inventory:write", "purchase:approve"},
+    "executive_engineer": {"task:write", "subcontract:write", "subcontract:approve", "inventory:write", "purchase:approve"},
     "assistant_engineer": {"task:write", "subcontract:write", "inventory:write"},
     "junior_engineer": {"inventory:write"},
     "quantity_surveyor": {"task:write", "subcontract:write", "inventory:write"},
