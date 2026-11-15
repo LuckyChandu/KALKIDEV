@@ -1,0 +1,204 @@
+{
+  "theme": "light_with_dark_toggle",
+  "app_archetype": "enterprise_engineering_erp",
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#F8FAFC",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569",
+        "roles": {
+          "link": "#0284C7",
+          "error": "#DC2626",
+          "success": "#16A34A",
+          "warning": "#D97706"
+        }
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569",
+        "roles": {
+          "link": "#0284C7",
+          "error": "#DC2626",
+          "success": "#16A34A",
+          "warning": "#D97706"
+        }
+      },
+      {
+        "name": "sidebar",
+        "kind": "solid",
+        "bg": "#0B132B",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "link": "#38BDF8",
+          "error": "#F87171",
+          "success": "#4ADE80",
+          "warning": "#FBBF24"
+        }
+      },
+      {
+        "name": "table_header",
+        "kind": "solid",
+        "bg": "#F1F5F9",
+        "on_bg": "#1E293B",
+        "on_bg_muted": "#64748B"
+      },
+      {
+        "name": "kpi_card_amber",
+        "kind": "solid",
+        "bg": "#FFFBEB",
+        "on_bg": "#78350F",
+        "on_bg_muted": "#92400E"
+      },
+      {
+        "name": "kpi_card_sky",
+        "kind": "solid",
+        "bg": "#F0F9FF",
+        "on_bg": "#0C4A6E",
+        "on_bg_muted": "#0369A1"
+      },
+      {
+        "name": "kpi_card_emerald",
+        "kind": "solid",
+        "bg": "#F0FDF4",
+        "on_bg": "#14532D",
+        "on_bg_muted": "#15803D"
+      },
+      {
+        "name": "inverse",
+        "kind": "solid",
+        "bg": "#0F172A",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#94A3B8"
+      },
+      {
+        "name": "hero_auth",
+        "kind": "image",
+        "contrast_against": "#0B132B",
+        "guarantee": "scrim: linear-gradient(135deg, rgba(11,19,43,0.92) 0%, rgba(15,23,42,0.88) 100%)",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#CBD5E1",
+        "roles": {
+          "link": "#38BDF8",
+          "error": "#F87171",
+          "success": "#4ADE80"
+        }
+      }
+    ],
+    "accent": "#0284C7",
+    "on_accent": "#FFFFFF",
+    "amber_safety": "#D97706",
+    "steel_slate": "#334155"
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Manrope",
+      "body": "IBM Plex Sans",
+      "mono": "IBM Plex Mono"
+    },
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
+      "h3": 20,
+      "body": 15,
+      "caption": 13
+    },
+    "letter_spacing": {
+      "headings": "tracking-tight",
+      "mono_numbers": "tabular-nums tracking-normal",
+      "labels": "tracking-wider uppercase text-xs font-semibold"
+    }
+  },
+  "entry_surfaces": {
+    "/": "executive engineering dashboard with top KPI metrics, financial vs physical S-curve, live project table, and quick action bar",
+    "/login": "split branded viewport with engineering blueprint context panel left and 14-role selector login form right"
+  },
+  "locale_conventions": {
+    "country": "India (IN)",
+    "currency": "INR (₹) formatted in Indian numbering system (e.g. ₹1,45,20,000 / Crores & Lakhs)",
+    "date_format": "DD/MM/YYYY (e.g. 24/08/2026)",
+    "number_format": "Indian commas (Lakhs & Crores: 12,34,567.89)",
+    "engineering_standards": "CPWD / DSR (Delhi Schedule of Rates) / State SOR / MoRTH / IS 1200 measurement standard codes"
+  },
+  "roles_and_permissions": [
+    "Super Admin",
+    "Org Admin",
+    "Project Manager",
+    "Executive Engineer (EE)",
+    "Assistant Engineer (AE)",
+    "Junior Engineer (JE)",
+    "Quantity Surveyor (QS)",
+    "Estimation Engineer",
+    "Billing Engineer",
+    "Accountant",
+    "Contractor",
+    "Client Representative",
+    "Auditor",
+    "Viewer"
+  ],
+  "image_urls": {
+    "auth_blueprint_background": {
+      "url": "https://images.unsplash.com/photo-1503387837-b154d5074bd2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTN8MHwxfHNlYXJjaHwzfHxjb25zdHJ1Y3Rpb24lMjBlbmdpbmVlcmluZyUyMGJsdWVwcmludHN8ZW58MHx8fHwxNzk0NjU4MDg0fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Professional civil engineer drafting blueprints and estimates on desk",
+      "category": "auth_hero_background"
+    },
+    "project_default_thumbnail": {
+      "url": "https://images.unsplash.com/photo-1542621334-a254cf47733d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTN8MHwxfHNlYXJjaHwxfHxjb25zdHJ1Y3Rpb24lMjBlbmdpbmVlcmluZyUyMGJsdWVwcmludHN8ZW58MHx8fHwxNzk0NjU4MDg0fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Architectural technical drawing with pencil and dimension scales",
+      "category": "project_detail_header"
+    }
+  },
+  "layouts_and_grids": {
+    "app_shell": "Fixed Left Technical Sidebar (w-64, slate-900 with clear section hierarchy) + Sticky Top Status Bar (h-14, glassmorphism border-b with Project Switcher, Role Badge, Quick Actions, Notifications, Search) + Main Viewport (flex-1 overflow-y-auto p-6 md:p-8 space-y-6)",
+    "kpi_grid": "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4",
+    "boq_estimation_grid": "Split View: Left panel (Item Hierarchy / SOR Library Drawer / Excel Importer) + Right pane (L×B×H Measurement Calculator, Material/Labour/Equipment Rate Analysis, GST Breakdown)",
+    "measurement_book_layout": "Digital MB (Form CPWD-23 format) with item summary header, previous bill quantity, current bill measurement entries (No, L, B, D/H, Content), deductions, cumulative totals, JE/AE sign-off cards",
+    "billing_ra_layout": "3-column summary: Bill Item Value, Statutory Deductions (TDS 2%, GST-TDS 2%, Labour Cess 1%, Retention 5%, Mobilization Advance Recovery), Net Payable Calculation with Multi-tier Approvals timeline",
+    "ai_document_matcher": "Side-by-Side Verification: Left preview (Uploaded PDF / Excel / Scanned invoice with bounding boxes & extracted text) vs Right pane (Matching SOR/DSR items with confidence badge 98%, approved/rejected toggles, unit rate adjustments)"
+  },
+  "motion_and_interactions": {
+    "transitions": "transition-colors duration-150 ease-in-out, transform 0.15s ease-out",
+    "kpi_hover": "hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm transition-all duration-200",
+    "drawer_modal": "slide-in from right with backdrop blur (backdrop-blur-sm bg-slate-900/40)",
+    "table_row": "hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors duration-100",
+    "calculation_feedback": "subtle flash animation on live computed cell total update",
+    "reduced_motion": "respects prefers-reduced-motion: reduce"
+  },
+  "accessibility": {
+    "contrast_standard": "APCA & WCAG 2.1 AA compliant (minimum 4.5:1 on text, 3:1 on large text/icons)",
+    "keyboard_navigation": "Full arrow key and tab traversal for spreadsheet estimation grids and digital measurement sheets",
+    "aria_roles": "Role table, grid, dialog, tablist, alert, status labels declared throughout",
+    "data_testid_policy": "All interactive elements (buttons, inputs, select triggers, table rows, approval triggers, export buttons) MUST declare data-testid with role-based kebab-case naming"
+  },
+  "instructions_to_main_agent": [
+    "Build a high-density, professional enterprise ERP for Construction Estimation, BOQ, Digital Measurement Book (MB), Contractor/Client RA Billing, Project Accounting, and Site Registers.",
+    "Target audience is civil engineers, quantity surveyors (QS), project managers, billing engineers, and accountants in India (CPWD / State PWD / MoRTH / DSR standards).",
+    "Render amounts with the Indian currency symbol (₹) and Indian comma separator logic (Lakhs & Crores e.g. ₹1,45,20,000.00). Dates formatted as DD/MM/YYYY.",
+    "Implement rich seed data for at least 3 realistic construction projects (e.g., 'Commercial Tech Park Phase 2 - Bangalore', 'Metro Viaduct & Station Package 4 - Mumbai', 'Highway 4-Laning & Flyover - NHAI').",
+    "Provide a simulated AI Document Extraction & Verification feature where users can upload or pick sample tender/invoice files, view extracted BOQ line items with AI confidence scores (e.g. 96% match against DSR 2023 Item 4.1.3), and accept/remap items.",
+    "Provide an interactive BOQ/Estimate editor with L×B×H measurement sub-items, auto-summation, rate analysis breakdown (Material 60%, Labour 25%, Machinery 8%, Overheads & Profit 7%, GST 18%).",
+    "Provide a Digital Measurement Book (MB) interface with recorded measurements, previous bill qty, current qty, cumulative qty, and multi-tier approval actions (JE submit -> AE verify -> EE approve).",
+    "Provide a Contractor RA Bill generator with standard statutory deductions: Retention (5%), TDS under IT Act (2%), GST-TDS (2%), Labour Welfare Cess (1%), Mobilization Advance deduction, yielding final Net Payable Certificate with printable/exportable layout.",
+    "Include Site Construction Registers: Material Inward/Outward, Cement Register, Steel Bar Bending Register, Hindrance Register with days impacted, and Daily Labour Attendance.",
+    "Include Project Accounting: Ledger entries, vouchers (Payment, Receipt, Journal), Expense breakdown, and Budget vs Actual variance tracker.",
+    "Include Role Switching widget in the top bar to easily test the 14 defined construction roles with dynamic permission gates (e.g. Contractor sees only their bills, Auditor sees audit trails, JE inputs measurements, EE gives final signoff).",
+    "Ensure PDF and Excel export buttons generate formatted table downloads or printable sheet views for BOQ, MB, and RA Bills.",
+    "Ensure every clickable button, tab, input, modal trigger, and action has an explicit `data-testid` attribute."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "style_rules": [
+      "Use IBM Plex Sans for crisp body text and Manrope for clean engineering headings. Use IBM Plex Mono for quantities, rates, currency figures, and BOQ item codes.",
+      "High density layouts: Use compact table paddings (py-2.5 px-3.5), crisp borders (border-slate-200 / border-slate-750), and clear tabular-nums for engineering quantities.",
+      "Never use full transparent backgrounds on sticky headers, floating navs, or dropdowns. Always provide solid or frosted glass with explicit bg color and border.",
+      "Use Sonner for all toast notifications with rich colors.",
+      "Avoid childish emojis as icons; use lucide-react icons exclusively (HardHat, Calculator, BookOpen, Receipt, FileSpreadsheet, Sparkles, Building2, Layers, CheckCircle2, AlertTriangle, ShieldCheck)."
+    ]
+  }
+}

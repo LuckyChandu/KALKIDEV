@@ -63,7 +63,38 @@ async def get_status_checks():
     status_checks = await db.status_checks.find().to_list(1000)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
-# Include the router in the main app
+# Feature routers — each module exports an APIRouter folded into api_router (never onto app)
+from routers import (  # noqa: E402
+    accounting,
+    approvals,
+    auth,
+    bills,
+    config,
+    dashboard,
+    documents,
+    estimates,
+    measurements,
+    projects,
+    references,
+    registers,
+    reports,
+)
+
+api_router.include_router(auth.router)
+api_router.include_router(projects.router)
+api_router.include_router(references.router)
+api_router.include_router(documents.router)
+api_router.include_router(estimates.router)
+api_router.include_router(measurements.router)
+api_router.include_router(bills.router)
+api_router.include_router(accounting.router)
+api_router.include_router(registers.router)
+api_router.include_router(config.router)
+api_router.include_router(reports.router)
+api_router.include_router(dashboard.router)
+api_router.include_router(approvals.router)
+
+# Include the router in the main app — keep this last
 app.include_router(api_router)
 
 app.add_middleware(

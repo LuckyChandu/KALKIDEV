@@ -1,0 +1,575 @@
+// Hand-written mirrors of the Pydantic models in backend/models/erp.py — nothing infers
+// across the HTTP boundary, so keep both sides in sync in the same edit.
+
+export interface UserOut {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  role_label: string;
+  permissions: string[];
+  org: string;
+  phone: string;
+  active: boolean;
+  created_at: string | null;
+}
+
+export interface LoginResponse {
+  user: UserOut;
+}
+
+export interface HistoryEntry {
+  action: string;
+  by: string;
+  at: string;
+  note: string;
+}
+
+export interface Project {
+  id: string;
+  code: string;
+  name: string;
+  client: string;
+  client_user_id: string;
+  contractor: string;
+  contractor_user_id: string;
+  agreement_no: string;
+  work_order_no: string;
+  admin_approval_no: string;
+  tech_sanction_no: string;
+  location: string;
+  description: string;
+  approved_cost: number;
+  contract_value: number;
+  start_date: string;
+  completion_date: string;
+  status: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface ProjectFinancials {
+  boq_value: number;
+  executed_value: number;
+  certified_value: number;
+  certified_gross: number;
+  contractor_payable: number;
+  client_certified: number;
+  payments_out: number;
+  receipts_in: number;
+  expenses: number;
+  incomes: number;
+  receivable: number;
+  payable: number;
+  physical_pct: number;
+  financial_pct: number;
+  bill_count: number;
+  submitted_bills: number;
+  approved_bills: number;
+  estimate_count: number;
+  open_mb: number;
+  pending_bills: number;
+  boq_items: number;
+}
+
+export interface ProjectRow {
+  project: Project;
+  financials: ProjectFinancials;
+}
+
+export interface BoqItem {
+  id: string;
+  project_id: string;
+  estimate_id: string;
+  estimate_item_id: string;
+  serial_no: number;
+  item_code: string;
+  description: string;
+  unit: string;
+  qty: number;
+  rate: number;
+  amount: number;
+  rate_source: string;
+  doc_ref: string;
+  is_variation: boolean;
+  active: boolean;
+  executed_qty?: number;
+}
+
+export interface EstimateItem {
+  id: string;
+  serial_no: number;
+  department_item_code: string;
+  sor_ref: string;
+  description: string;
+  specification: string;
+  unit: string;
+  length: number;
+  breadth: number;
+  height_depth: number;
+  nos: number;
+  calculated_qty: number;
+  approved_rate: number;
+  rate_source: string;
+  amount: number;
+  remarks: string;
+  doc_ref: string;
+  rate_analysis_id: string;
+}
+
+export interface Estimate {
+  id: string;
+  project_id: string;
+  estimate_no: string;
+  type: string;
+  title: string;
+  status: string;
+  version: number;
+  parent_estimate_id: string;
+  items: EstimateItem[];
+  subtotal: number;
+  contingency_pct: number;
+  contingency: number;
+  grand_total: number;
+  submitted_by: string;
+  submitted_by_name: string;
+  verified_by: string;
+  verified_by_name: string;
+  approved_by: string;
+  approved_by_name: string;
+  approved_at: string | null;
+  rejection_note: string;
+  created_by: string;
+  created_at: string;
+  history: HistoryEntry[];
+}
+
+export interface RateComponent {
+  category: string;
+  description: string;
+  unit: string;
+  qty: number;
+  rate: number;
+  amount: number;
+}
+
+export interface RateAnalysis {
+  id: string;
+  project_id: string;
+  estimate_item_id: string;
+  boq_item_id: string;
+  title: string;
+  unit: string;
+  components: RateComponent[];
+  wastage_pct: number;
+  royalty: number;
+  transport: number;
+  loading_unloading: number;
+  overhead_pct: number;
+  profit_pct: number;
+  tax_pct: number;
+  cess_pct: number;
+  subtotal_material: number;
+  subtotal_labour: number;
+  subtotal_equipment: number;
+  subtotal_other: number;
+  computed_rate: number;
+  status: string;
+  remarks: string;
+  created_by: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface MBEntry {
+  id: string;
+  no: number;
+  description: string;
+  length: number;
+  breadth: number;
+  depth: number;
+  nos: number;
+  qty: number;
+}
+
+export interface MeasurementSheet {
+  id: string;
+  project_id: string;
+  boq_item_id: string;
+  sheet_no: string;
+  mb_book_no: string;
+  date: string;
+  entries: MBEntry[];
+  previous_qty: number;
+  current_qty: number;
+  cumulative_qty: number;
+  balance_qty: number;
+  status: string;
+  remarks: string;
+  submitted_by: string;
+  submitted_by_name: string;
+  verified_by: string;
+  verified_by_name: string;
+  approved_by: string;
+  approved_by_name: string;
+  approved_at: string | null;
+  rejection_note: string;
+  created_by: string;
+  created_at: string;
+  history: HistoryEntry[];
+}
+
+export interface SheetContext {
+  boq_item: BoqItem;
+  executed_qty: number;
+  balance_qty: number;
+}
+
+export interface BillLine {
+  id: string;
+  boq_item_id: string;
+  serial_no: number;
+  item_code: string;
+  description: string;
+  unit: string;
+  prev_qty: number;
+  curr_qty: number;
+  cum_qty: number;
+  approved_qty: number;
+  rate: number;
+  amount: number;
+  source: string;
+}
+
+export interface DeductionOther {
+  label: string;
+  amount: number;
+}
+
+export interface BillDeductions {
+  retention_pct: number;
+  retention: number;
+  tds_it_pct: number;
+  tds_it: number;
+  gst_tds_pct: number;
+  gst_tds: number;
+  labour_cess_pct: number;
+  labour_cess: number;
+  advance_recovery: number;
+  others: DeductionOther[];
+  total: number;
+}
+
+export interface ContractorBill {
+  id: string;
+  project_id: string;
+  bill_no: string;
+  bill_type: string;
+  ra_number: number;
+  period_from: string;
+  period_to: string;
+  lines: BillLine[];
+  gross: number;
+  deductions: BillDeductions;
+  net_payable: number;
+  prev_certified_amount: number;
+  status: string;
+  notes: string;
+  submitted_by: string;
+  submitted_by_name: string;
+  checked_by: string;
+  checked_by_name: string;
+  approved_by: string;
+  approved_by_name: string;
+  certified_by: string;
+  certified_by_name: string;
+  certified_at: string | null;
+  paid_amount: number;
+  payment_refs: string[];
+  rejection_note: string;
+  created_by: string;
+  created_at: string;
+  history: HistoryEntry[];
+}
+
+export interface ClientBillLine {
+  id: string;
+  boq_item_id: string;
+  serial_no: number;
+  item_code: string;
+  description: string;
+  unit: string;
+  prev_qty: number;
+  curr_qty: number;
+  cum_qty: number;
+  rate: number;
+  amount: number;
+}
+
+export interface ClientBill {
+  id: string;
+  project_id: string;
+  bill_no: string;
+  bill_type: string;
+  period_from: string;
+  period_to: string;
+  lines: ClientBillLine[];
+  gross: number;
+  escalation: number;
+  net_payable: number;
+  prev_certified_amount: number;
+  status: string;
+  notes: string;
+  submitted_by: string;
+  submitted_by_name: string;
+  approved_by: string;
+  approved_by_name: string;
+  paid_amount: number;
+  rejection_note: string;
+  created_by: string;
+  created_at: string;
+  history: HistoryEntry[];
+}
+
+export interface NextBillPrefill {
+  bill_no: string;
+  ra_number: number;
+  lines: BillLine[];
+  prev_certified_amount: number;
+  tax_rates: Record<string, number>;
+}
+
+export interface NextClientBillPrefill {
+  bill_no: string;
+  lines: BillLine[];
+  prev_certified_amount: number;
+}
+
+export interface Voucher {
+  id: string;
+  voucher_no: string;
+  voucher_type: string;
+  project_id: string;
+  project_name: string;
+  date: string;
+  party: string;
+  party_type: string;
+  head: string;
+  amount: number;
+  mode: string;
+  narration: string;
+  bill_ref: string;
+  created_by: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface LedgerResponse {
+  entries: (Voucher & { balance: number; signed: number })[];
+  closing_balance: number;
+}
+
+export interface AccountingSummary {
+  receivable: number;
+  payable: number;
+  income: number;
+  expense: number;
+  cash_in: number;
+  cash_out: number;
+  by_project: { project_id: string; code: string; name: string; budget: number; actual: number; variance: number }[];
+}
+
+export interface RegisterColumn {
+  key: string;
+  label: string;
+  type: string;
+}
+
+export interface RegisterEntry {
+  id: string;
+  date: string;
+  values: Record<string, string | number>;
+  created_by: string;
+  created_at: string;
+}
+
+export interface Register {
+  id: string;
+  project_id: string;
+  project_name: string;
+  type: string;
+  name: string;
+  columns: RegisterColumn[];
+  entries: RegisterEntry[];
+  created_by: string;
+  created_at: string;
+}
+
+export interface RegisterTemplate {
+  type: string;
+  name: string;
+  columns: RegisterColumn[];
+}
+
+export interface ReferenceItem {
+  id: string;
+  item_code: string;
+  description: string;
+  specification: string;
+  unit: string;
+  base_rate: number;
+  source: string;
+  category: string;
+  effective_from: string;
+  version: string;
+  active: boolean;
+  rate_history: { rate: number; effective_from: string; changed_by: string; changed_at: string }[];
+  created_at: string;
+}
+
+export interface DocumentRec {
+  id: string;
+  project_id: string;
+  project_name: string;
+  title: string;
+  filename: string;
+  mime: string;
+  ext: string;
+  size: number;
+  doc_type: string;
+  status: string;
+  extractor: string;
+  items_count: number;
+  matched_count: number;
+  verified_count: number;
+  extracted_text: string;
+  has_file: boolean;
+  error: string;
+  uploaded_by: string;
+  uploaded_by_name: string;
+  created_at: string;
+}
+
+export interface MatchSuggestion {
+  id: string;
+  document_id: string;
+  doc_item_id: string;
+  doc_description: string;
+  doc_item_code: string;
+  reference_item_id: string;
+  reference_code: string;
+  reference_description: string;
+  reference_unit: string;
+  reference_rate: number | null;
+  score: number;
+  kind: string;
+  status: string;
+  reject_reason: string;
+  verified_by: string;
+  verified_by_name: string;
+  verified_at: string | null;
+  created_at: string;
+}
+
+export interface DocumentItem {
+  id: string;
+  document_id: string;
+  serial_no: number;
+  item_code: string;
+  description: string;
+  unit: string;
+  quantity: number | null;
+  rate: number | null;
+  page_hint: string;
+  match?: MatchSuggestion;
+}
+
+export interface DocumentBundle {
+  document: DocumentRec;
+  items: DocumentItem[];
+  matches: MatchSuggestion[];
+}
+
+export interface AuditEntry {
+  id: string;
+  ts: string;
+  user_id: string;
+  user_name: string;
+  action: string;
+  entity: string;
+  entity_id: string;
+  project_id: string;
+  summary: string;
+}
+
+export interface TaxConfig {
+  id: string;
+  key: string;
+  label: string;
+  rate_pct: number;
+  applies_to: string;
+  effective_from: string;
+  source: string;
+  updated_by: string;
+  updated_by_name: string;
+  updated_at: string | null;
+}
+
+export interface DashboardProject {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  client: string;
+  contractor: string;
+  contract_value: number;
+  estimated_value: number;
+  executed_value: number;
+  certified_value: number;
+  physical_pct: number;
+  financial_pct: number;
+  receivable: number;
+  payable: number;
+  open_mb: number;
+  pending_bills: number;
+  start_date: string;
+  completion_date: string;
+}
+
+export interface DashboardData {
+  kpis: {
+    total_projects: number;
+    active_projects: number;
+    completed_projects: number;
+    contract_value: number;
+    estimated_value: number;
+    executed_value: number;
+    certified_value: number;
+    payments_released: number;
+    receivables: number;
+    payables: number;
+    bills_submitted: number;
+    bills_approved: number;
+    physical_progress: number;
+    financial_progress: number;
+  };
+  projects: DashboardProject[];
+  scurve: { month: string; executed: number; certified: number; planned: number }[];
+  expenses_by_project: { name: string; amount: number }[];
+  bill_status_counts: Record<string, number>;
+  tax_rates: Record<string, number>;
+}
+
+export interface ApprovalItem {
+  kind: string;
+  kind_label: string;
+  id: string;
+  project_id: string;
+  project_name: string;
+  label: string;
+  stage: string;
+  action: string;
+  amount: number | null;
+  created_at: string | null;
+  actor: string;
+}
