@@ -134,4 +134,129 @@ async def import_references(
         "user_name": user["name"], "action": "import", "entity": "reference_items",
         "entity_id": source, "summary": f"Imported {imported} reference items from {file.filename} (skipped {skipped})",
     })
+    await db.reference_imports.insert_one({
+        "id": str(uuid.uuid4()), "ts": datetime.now().replace(tzinfo=None), "file_name": file.filename or "",
+        "source": source, "processed": len(items), "imported": imported, "skipped": skipped,
+        "warnings": skipped, "by": user["name"], "notes": f"Effective from {eff}",
+    })
     return {"imported": imported, "skipped": skipped, "total_parsed": len(items)}
+
+
+# ------------------------------------------------------------ SOR master tools (validation, compare, history, backup)
+
+@router.get("/references/validation")
+async def validate_references(source: str = "", user: dict[str, Any] = Depends(require("reference:read"))):
+    """Integrity audit: duplicate codes within a schedule, missing unit/chapter, zero rates, thin descriptions."""
+    q: dict[str, Any] = {"active": {"$ne": False}}
+    if source:
+        q["source"] = source
+    rows = await db.reference_items.find(q).to_list(20000)
+    seen: dict[tuple[str, str], int] = {}
+    for r in rows:
+        k = (r.get("source", ""), str(r.get("item_code", "")).strip().lower())
+        seen[k] = seen.get(k, 0) + 1
+    issues = []
+
+    def add(r: dict[str, Any], sev: str, msg: str) -> None:
+        issues.append({"id": r["id"], "item_code": r.get("item_code", ""), "source": r.get("source", ""), "severity": sev,
+                       "issue": msg, "snippet": str(r.get("description", ""))[:80]})
+
+    for r in rows:
+        if seen[(r.get("source", ""), str(r.get("item_code", "")).strip().lower())] > 1:
+            add(r, "critical", "Duplicate item code in the same schedule")
+        if not str(r.get("unit", "")).strip():
+            add(r, "critical", "Unit missing — exact matching impossible")
+        if float(r.get("base_rate") or 0) <= 0:
+            add(r, "high", "Rate is zero or missing")
+        if not str(r.get("chapter", "")).strip():
+            add(r, "low", "Chapter not set")
+        if len(str(r.get("description", "")).strip()) < 10:
+            add(r, "medium", "Description too short")
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    issues.sort(key=lambda i: (order[i["severity"]], i["source"], i["item_code"]))
+    return {"checked": len(rows), "issues": issues,
+            "counts": {k: sum(1 for i in issues if i["severity"] == k) for k in order}}
+
+
+@router.get("/references/compare")
+async def compare_editions(base: str, target: str, user: dict[str, Any] = Depends(require("reference:read"))):
+    """Compare two SOR editions/sources item-by-item on item code."""
+    from lib.calc import D
+
+    a = {str(r["item_code"]).strip().lower(): r async for r in db.reference_items.find({"source": base})}
+    b = {str(r["item_code"]).strip().lower(): r async for r in db.reference_items.find({"source": target})}
+    out = []
+    for code in sorted(set(a) | set(b)):
+        x, y = a.get(code), b.get(code)
+        br, tr = (money(x["base_rate"]) if x else None), (money(y["base_rate"]) if y else None)
+        if x and y:
+            diff = money(D(tr) - D(br))
+            status = "same" if diff == 0 else "changed"
+            pct = round(float(D(diff) / D(br) * 100), 2) if br else None
+        else:
+            diff, pct, status = None, None, ("added" if y else "removed")
+        r = y or x
+        out.append({"item_code": r["item_code"], "description": r.get("description", ""), "unit": r.get("unit", ""),
+                    "base_rate": br, "target_rate": tr, "diff": diff, "pct": pct, "status": status,
+                    "unit_changed": bool(x and y and str(x.get("unit", "")).lower() != str(y.get("unit", "")).lower())})
+    return {"base": base, "target": target, "rows": out,
+            "counts": {k: sum(1 for r in out if r["status"] == k) for k in ("changed", "same", "added", "removed")}}
+
+
+@router.get("/references/imports")
+async def import_history(user: dict[str, Any] = Depends(require("reference:read"))):
+    rows = await db.reference_imports.find({}).sort("ts", -1).to_list(200)
+    return [clean(r) for r in rows]
+
+
+@router.get("/references/backup")
+async def backup_references(user: dict[str, Any] = Depends(require("config:manage"))):
+    from fastapi.responses import JSONResponse
+
+    rows = [clean(r) for r in await db.reference_items.find({}).to_list(50000)]
+    for r in rows:
+        if isinstance(r.get("created_at"), datetime):
+            r["created_at"] = r["created_at"].isoformat()
+    payload = {"kind": "sor_backup", "version": 1, "exported_at": datetime.now().isoformat(), "count": len(rows), "items": rows}
+    name = f"SOR_backup_{datetime.now():%Y%m%d_%H%M}.json"
+    return JSONResponse(payload, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.post("/references/restore")
+async def restore_references(file: UploadFile, user: dict[str, Any] = Depends(require("config:manage"))):
+    """Non-destructive restore: inserts items missing by (source, item_code); never overwrites or deletes."""
+    import json
+
+    try:
+        data = json.loads(await file.read())
+        items = data["items"] if data.get("kind") == "sor_backup" else None
+    except Exception:
+        items = None
+    if not isinstance(items, list):
+        raise HTTPException(status_code=422, detail="Not a valid SOR backup file")
+    added = skipped = 0
+    for it in items:
+        if not it.get("item_code") or not it.get("unit") or not it.get("description"):
+            skipped += 1
+            continue
+        if await db.reference_items.find_one({"item_code": it["item_code"], "source": it.get("source", "")}):
+            skipped += 1
+            continue
+        doc = {k: v for k, v in it.items() if k != "_id"}
+        doc["id"] = doc.get("id") or str(uuid.uuid4())
+        if await db.reference_items.find_one({"id": doc["id"]}):
+            doc["id"] = str(uuid.uuid4())
+        doc["created_at"] = datetime.now().replace(tzinfo=None)
+        await db.reference_items.insert_one(doc)
+        added += 1
+    await db.reference_imports.insert_one({
+        "id": str(uuid.uuid4()), "ts": datetime.now().replace(tzinfo=None), "file_name": file.filename or "",
+        "source": "Backup restore", "processed": len(items), "imported": added, "skipped": skipped,
+        "warnings": 0, "by": user["name"], "notes": "Non-destructive restore (existing items kept)",
+    })
+    await db.audit_logs.insert_one({
+        "id": str(uuid.uuid4()), "ts": datetime.now().replace(tzinfo=None), "user_id": user["id"], "user_name": user["name"],
+        "action": "import", "entity": "reference_items", "entity_id": "restore",
+        "summary": f"Restored {added} SOR items from backup {file.filename} (skipped {skipped} existing/invalid)",
+    })
+    return {"added": added, "skipped": skipped}

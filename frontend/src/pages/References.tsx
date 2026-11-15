@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ReferenceItem } from "@/lib/types";
+import SorTools from "@/components/SorTools";
 
 export default function References() {
   const qc = useQueryClient();
@@ -157,6 +158,7 @@ export default function References() {
           </div>
         </DialogContent>
       </Dialog>
+      <SorTools items={refs.data ?? []} sources={sources.data ?? []} />
     </div>
   );
 }

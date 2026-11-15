@@ -702,3 +702,9 @@ export interface ConsumptionRow {
   variance_pct: number | null; status: "wastage" | "under_issued" | "no_norm" | "within_limit" | "no_progress"; lines: ConsumptionLine[];
 }
 export interface ConsumptionReport { tolerance_pct: number; rows: ConsumptionRow[] }
+
+export interface SorIssue { id: string; item_code: string; source: string; severity: "critical" | "high" | "medium" | "low"; issue: string; snippet: string }
+export interface SorValidation { checked: number; issues: SorIssue[]; counts: Record<string, number> }
+export interface SorCompareRow { item_code: string; description: string; unit: string; base_rate: number | null; target_rate: number | null; diff: number | null; pct: number | null; status: "changed" | "same" | "added" | "removed"; unit_changed: boolean }
+export interface SorCompare { base: string; target: string; rows: SorCompareRow[]; counts: Record<string, number> }
+export interface SorImport { id: string; ts: string; file_name: string; source: string; processed: number; imported: number; skipped: number; warnings: number; by: string; notes: string }
