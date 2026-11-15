@@ -622,6 +622,24 @@ class TaxConfig(BaseModel):
     updated_at: datetime | None = None
 
 
+class Branding(BaseModel):
+    org_name: str = "ConstrucERP — Integrated Construction Management"
+    department: str = "Estimation | BOQ | Billing | Accounting"
+    address: str = ""
+    footer_note: str = ""
+    signatories: list[str] = []
+    has_logo: bool = False
+    updated_by_name: str = ""
+
+
+class BrandingPatch(BaseModel):
+    org_name: str
+    department: str = ""
+    address: str = ""
+    footer_note: str = ""
+    signatories: list[str] = []
+
+
 class TaxConfigPatch(BaseModel):
     rate_pct: float
     effective_from: str = ""

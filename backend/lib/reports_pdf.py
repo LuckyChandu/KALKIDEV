@@ -35,6 +35,7 @@ def pdf_report(
     blocks: list[dict[str, Any]],
     signatures: list[str] | None = None,
     footer_note: str = "",
+    branding: dict[str, Any] | None = None,
 ) -> bytes:
     """blocks: [{"heading": str|None, "columns": [labels], "rows": [[...]], "totals": [..]|None,
     "money_cols": [ints], "aligns": ["L"/"R"/"C"]*n, "col_widths": [mm]*n|None}]"""
@@ -57,9 +58,31 @@ def pdf_report(
         st = cell_r if align == "R" else cell_c if align == "C" else cell_s
         return Paragraph(str(v), st)
 
+    brand = branding or {}
+    org_name = brand.get("org_name") or ORG_NAME
+    org_sub = brand.get("department") or ORG_SUB
+    address = brand.get("address") or ""
+    if brand.get("signatories"):
+        signatures = list(brand["signatories"])
+    if brand.get("footer_note"):
+        footer_note = f"{footer_note} {brand['footer_note']}".strip()
+
+    header_text = [Paragraph(org_name, org), Paragraph(org_sub, h2s)]
+    if address:
+        header_text.append(Paragraph(address, h2s))
+    logo_path = brand.get("logo_path") or ""
+    if logo_path:
+        from reportlab.platypus import Image as RLImage
+
+        logo = RLImage(logo_path, width=18 * mm, height=18 * mm, kind="proportional")
+        header = Table([[logo, header_text]], colWidths=[22 * mm, 160 * mm])
+        header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+        head_flow: list[Any] = [header]
+    else:
+        head_flow = header_text
+
     story: list[Any] = [
-        Paragraph(ORG_NAME, org),
-        Paragraph(ORG_SUB, h2s),
+        *head_flow,
         HRFlowable(width="100%", thickness=1, color=BRAND_DARK, spaceBefore=3, spaceAfter=6),
         Paragraph(title, h1),
         Paragraph(subtitle, h2s),
@@ -127,7 +150,7 @@ def pdf_report(
         canvas.saveState()
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(colors.HexColor("#64748B"))
-        canvas.drawString(14 * mm, 10 * mm, f"{ORG_NAME} — computer-generated record")
+        canvas.drawString(14 * mm, 10 * mm, f"{org_name} — computer-generated record")
         canvas.drawRightString(196 * mm, 10 * mm, f"Page {doc_.page}")
         canvas.restoreState()
 

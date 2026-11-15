@@ -19,3 +19,9 @@ Cookie session (`/api/auth/login|logout|me`). 14 roles, RBAC in `backend/lib/aut
 
 ## Seed data
 3 projects: P-2026-001 Tech Park Bengaluru (12 BOQ items, 7 MB sheets — MB-007 submitted, RA-1 paid, RA-2 submitted, client bill approved), P-2026-002 Metro Mumbai (6 BOQ items), P-2026-003 NH-244 (completed, 4 BOQ items). 22 SOR/DSR/MoRTH reference items, 8 vouchers, 6 registers, 1 sample tender document (CSV) with 6 pending match suggestions.
+
+## Added (iteration 2)
+- Login: "Sign in as (role)" dropdown fills the matching login ID for all 14 roles.
+- Revised estimates: POST /api/estimates/{id}/revise (approved only → draft v+1, same item ids); GET /api/estimates/{id}/compare (old vs new qty/rate/amount, change = added/removed/changed/same). Approving a revision updates the parent's BOQ rows in place and marks the parent "superseded".
+- Report branding: GET/PUT /api/config/branding, POST/GET /api/config/branding/logo (stored at backend/uploads/branding_logo.png). All PDFs use org name, sub-heading, address, logo, signatories and footer note. Admin page → Report branding card.
+- AI extraction parser decodes only the first JSON object (Gemini streaming can repeat the payload). Tested on a scanned PDF: 7/7 items read correctly.

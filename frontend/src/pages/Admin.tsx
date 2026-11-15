@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus } from "lucide-react";
-import { apiGet, apiPost, apiPatch } from "@/lib/api";
+import { apiGet, apiPost, apiPatch, apiPut, apiUpload } from "@/lib/api";
 import { fmtDate, titleize } from "@/lib/format";
 import { LoadingRows, PageHeader } from "@/components/erp";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import type { AuditEntry, TaxConfig, UserOut } from "@/lib/types";
+import type { AuditEntry, Branding, TaxConfig, UserOut } from "@/lib/types";
 
 const ROLES: [string, string][] = [
   ["super_admin", "Super Administrator"], ["org_admin", "Organization Administrator"], ["project_manager", "Project Manager"],
@@ -27,6 +27,7 @@ export default function Admin() {
     <div className="space-y-6">
       <PageHeader title="Administration" subtitle="Users & roles, statutory configuration with effective dates, and the immutable audit trail" />
       <UsersTab />
+      <BrandingCard />
       <TaxTab />
       <AuditTab />
     </div>
@@ -109,6 +110,55 @@ function UsersTab() {
             ))}
           </TableBody>
         </Table>
+      )}
+    </div>
+  );
+}
+
+function BrandingCard() {
+  const qc = useQueryClient();
+  const branding = useQuery({ queryKey: ["branding"], queryFn: () => apiGet<Branding>("/config/branding") });
+  const [form, setForm] = useState<{ org_name: string; department: string; address: string; footer_note: string; signatories: string } | null>(null);
+  const [logoBust, setLogoBust] = useState(0);
+  const f = form ?? (branding.data ? {
+    org_name: branding.data.org_name, department: branding.data.department, address: branding.data.address,
+    footer_note: branding.data.footer_note, signatories: branding.data.signatories.join(", "),
+  } : null);
+
+  const save = useMutation({
+    mutationFn: () => apiPut<Branding>("/config/branding", { ...f!, signatories: f!.signatories.split(",").map((s) => s.trim()).filter(Boolean) }),
+    onSuccess: () => { toast.success("Branding saved — every PDF report now uses it"); setForm(null); qc.invalidateQueries({ queryKey: ["branding"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const uploadLogo = useMutation({
+    mutationFn: (file: File) => { const fd = new FormData(); fd.append("file", file); return apiUpload<Branding>("/config/branding/logo", fd); },
+    onSuccess: () => { toast.success("Logo uploaded"); setLogoBust(Date.now()); qc.invalidateQueries({ queryKey: ["branding"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="rounded-lg border bg-white" data-testid="admin-branding">
+      <div className="border-b px-4 py-3">
+        <h3 className="font-heading text-sm font-bold">Report branding</h3>
+        <p className="text-xs text-muted-foreground">Logo, header, address, footer and signature blocks printed on every PDF report.</p>
+      </div>
+      {!f ? <div className="p-4"><LoadingRows rows={3} /></div> : (
+        <div className="grid gap-4 p-4 lg:grid-cols-[180px_1fr]">
+          <div className="space-y-2">
+            <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded-md border bg-[#F8FAFC]" data-testid="branding-logo-preview">
+              {branding.data?.has_logo ? <img src={`/api/config/branding/logo?v=${logoBust}`} alt="Department logo" className="max-h-28 object-contain" /> : <span className="text-xs text-muted-foreground">No logo</span>}
+            </div>
+            <Input type="file" accept="image/png,image/jpeg" data-testid="branding-logo-input" onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadLogo.mutate(file); }} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5"><Label>Organisation / department name</Label><Input value={f.org_name} onChange={(e) => setForm({ ...f, org_name: e.target.value })} data-testid="branding-org-input" /></div>
+            <div className="space-y-1.5"><Label>Sub-heading (division / circle)</Label><Input value={f.department} onChange={(e) => setForm({ ...f, department: e.target.value })} data-testid="branding-dept-input" /></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label>Address line</Label><Input value={f.address} onChange={(e) => setForm({ ...f, address: e.target.value })} data-testid="branding-address-input" /></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label>Signature blocks (comma separated, max 6)</Label><Input value={f.signatories} onChange={(e) => setForm({ ...f, signatories: e.target.value })} data-testid="branding-signatories-input" placeholder="Junior Engineer, Assistant Engineer, Executive Engineer" /></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label>Footer note</Label><Input value={f.footer_note} onChange={(e) => setForm({ ...f, footer_note: e.target.value })} data-testid="branding-footer-input" /></div>
+            <Button className="sm:col-span-2" disabled={save.isPending} onClick={() => save.mutate()} data-testid="branding-save-button">Save branding</Button>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -180,10 +180,9 @@ async def _gemini_extract(path: str, mime: str, filename: str) -> list[dict[str,
     cleaned = response_text.strip()
     cleaned = re.sub(r"^```(?:json)?", "", cleaned).strip()
     cleaned = re.sub(r"```$", "", cleaned).strip()
-    start, end = cleaned.find("{"), cleaned.rfind("}")
-    if start >= 0 and end > start:
-        cleaned = cleaned[start : end + 1]
-    data = json.loads(cleaned)
+    start = cleaned.find("{")
+    # streamed replies can repeat the payload — decode only the first complete JSON object
+    data, _ = json.JSONDecoder().raw_decode(cleaned[start:] if start >= 0 else cleaned)
     raw_items = data.get("items", []) if isinstance(data, dict) else data
     items: list[dict[str, Any]] = []
     for it in raw_items[:200]:

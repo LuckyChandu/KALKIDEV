@@ -57,6 +57,7 @@ export const STATUS_TONE: Record<string, string> = {
   completed: "bg-sky-50 text-sky-800 border-sky-200",
   on_hold: "bg-amber-50 text-amber-800 border-amber-200",
   archived: "bg-slate-100 text-slate-600 border-slate-200",
+  superseded: "bg-slate-100 text-slate-500 border-slate-200 line-through",
   pending: "bg-amber-50 text-amber-800 border-amber-200",
   exact: "bg-emerald-50 text-emerald-800 border-emerald-200",
   partial: "bg-amber-50 text-amber-800 border-amber-200",

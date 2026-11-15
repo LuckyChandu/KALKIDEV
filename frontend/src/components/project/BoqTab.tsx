@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import type { Estimate, EstimateItem, RateComponent, ReferenceItem } from "@/lib/types";
+import type { Estimate, EstimateCompare, EstimateItem, RateComponent, ReferenceItem } from "@/lib/types";
 
 const ESTIMATE_TYPES = ["detailed", "preliminary", "revised", "supplementary", "technical_sanction", "admin_approval", "variation", "extra"];
 const COMPONENT_CATEGORIES = ["material", "labour", "equipment", "transport", "lead_lift", "other"];
@@ -53,6 +53,12 @@ export default function BoqTab({ projectId, can }: { projectId: string; can: (p:
   const [form, setForm] = useState<DraftItem>({ ...EMPTY_ITEM });
   const [refSearch, setRefSearch] = useState("");
   const [raItem, setRaItem] = useState<EstimateItem | null>(null);
+  const [compareId, setCompareId] = useState<string | null>(null);
+  const compare = useQuery({
+    queryKey: ["estimate-compare", compareId],
+    queryFn: () => apiGet<EstimateCompare>(`/estimates/${compareId}/compare`),
+    enabled: !!compareId,
+  });
 
   const selected = estimates.data?.find((e) => e.id === selectedId) ?? null;
   const refs = useQuery({
@@ -131,6 +137,12 @@ export default function BoqTab({ projectId, can }: { projectId: string; can: (p:
     }
     if (est.status === "verified" && can("estimate:approve")) {
       actions.push({ label: "Approve & sync BOQ", testid: `estimate-approve-${est.id}`, onClick: () => run(() => apiPost(`/estimates/${est.id}/approve`), "Approved — BOQ synced"), variant: "default" });
+    }
+    if (est.status === "approved" && can("estimate:write")) {
+      actions.push({ label: "Revise", testid: `estimate-revise-${est.id}`, onClick: () => run(() => apiPost(`/estimates/${est.id}/revise`), `Revised estimate v${est.version + 1} created as draft`), variant: "outline" });
+    }
+    if (est.parent_estimate_id) {
+      actions.push({ label: `Compare with v${est.version - 1}`, testid: `estimate-compare-${est.id}`, onClick: () => setCompareId(est.id), variant: "outline" });
     }
     return actions;
   };
@@ -338,6 +350,51 @@ export default function BoqTab({ projectId, can }: { projectId: string; can: (p:
             </div>
             <Button className="w-full" onClick={saveItem} data-testid="item-save-button">Save item</Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* version comparison */}
+      <Dialog open={compareId !== null} onOpenChange={(o) => !o && setCompareId(null)}>
+        <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-4xl" data-testid="estimate-compare-dialog">
+          <DialogHeader>
+            <DialogTitle>
+              {compare.data ? `${compare.data.old.estimate_no} (v${compare.data.old.version}) → ${compare.data.new.estimate_no} (v${compare.data.new.version})` : "Comparing versions…"}
+            </DialogTitle>
+          </DialogHeader>
+          {compare.data && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-3 text-sm">
+                <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Original total</p><Money value={compare.data.old.grand_total} className="font-semibold" /></div>
+                <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Revised total</p><Money value={compare.data.new.grand_total} className="font-semibold" /></div>
+                <div className={`rounded-md border p-3 ${compare.data.diff_total >= 0 ? "bg-amber-50" : "bg-emerald-50"}`} data-testid="compare-diff-total">
+                  <p className="text-xs text-muted-foreground">Difference</p><Money value={compare.data.diff_total} className="font-bold" />
+                </div>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-[#F1F5F9]">
+                    <TableHead>Item</TableHead><TableHead>Change</TableHead>
+                    <TableHead className="text-right">Old qty</TableHead><TableHead className="text-right">New qty</TableHead>
+                    <TableHead className="text-right">Old rate</TableHead><TableHead className="text-right">New rate</TableHead>
+                    <TableHead className="text-right">Δ Amount</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {compare.data.rows.map((r) => (
+                    <TableRow key={r.item_id} className={r.change === "same" ? "" : r.change === "added" ? "bg-emerald-50/60" : r.change === "removed" ? "bg-red-50/60" : "bg-amber-50/60"} data-testid={`compare-row-${r.change}`}>
+                      <TableCell className="max-w-72 text-xs">{r.item_code ? `[${r.item_code}] ` : ""}{r.description}</TableCell>
+                      <TableCell><Badge variant="outline">{titleize(r.change)}</Badge></TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">{num(r.old_qty)}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">{num(r.new_qty)}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">{inr(r.old_rate)}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">{inr(r.new_rate)}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums font-semibold">{inr(r.diff_amount)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

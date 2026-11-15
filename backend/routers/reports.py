@@ -18,6 +18,13 @@ from models.erp import clean
 router = APIRouter()
 
 
+async def _pdf(*args: Any, **kwargs: Any) -> bytes:
+    """Every PDF picks up the organisation branding (logo, header, signatories, footer)."""
+    from routers.config import get_branding
+
+    return pdf_report(*args, branding=await get_branding(), **kwargs)
+
+
 def _download(payload: bytes, filename: str, mime: str) -> StreamingResponse:
     return StreamingResponse(
         io.BytesIO(payload),
@@ -67,7 +74,7 @@ async def export_boq(project_id: str, format: str = "pdf", user: dict[str, Any] 
             "col_widths": [6, 12, 52, 8, 11, 12, 14, 11],
         }])
         return _download(payload, base + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    payload = pdf_report("BILL OF QUANTITIES (BOQ)", f"Generated on {project.get('code')}", meta, [
+    payload = await _pdf("BILL OF QUANTITIES (BOQ)", f"Generated on {project.get('code')}", meta, [
         {"columns": ["S.No", "Item Code", "Description", "Unit", "Qty", "Rate (₹)", "Amount (₹)", "Exec. Qty"],
          "rows": rows, "totals": totals_row, "money_cols": {5, 6}, "aligns": ["C", "L", "L", "C", "R", "R", "R", "R"],
          "col_widths": [10, 22, 74, 12, 16, 18, 22, 18]},
@@ -112,7 +119,7 @@ async def export_estimate(estimate_id: str, format: str = "pdf", user: dict[str,
              "totals": ["GRAND TOTAL", est.get("grand_total", 0)], "money_cols": [1], "col_widths": [60, 20]},
         ])
         return _download(payload, base + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    payload = pdf_report(est.get("title", "Detailed Estimate").upper(),
+    payload = await _pdf(est.get("title", "Detailed Estimate").upper(),
                          f"Estimate {est.get('estimate_no', '')} — {est.get('status', '').title()}",
                          meta, blocks, signatures=["Prepared By", "Checked By (AE)", "Approved By (EE)"])
     return _download(payload, base + ".pdf", "application/pdf")
@@ -151,7 +158,7 @@ async def export_mb(sheet_id: str, format: str = "pdf", user: dict[str, Any] = D
             "rows": rows, "money_cols": [], "qty_cols": [2, 3, 4, 5, 6], "col_widths": [5, 50, 10, 10, 10, 8, 12],
         }])
         return _download(payload, base + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    payload = pdf_report("MEASUREMENT BOOK (FORM CPWD-23)", f"{sheet.get('mb_book_no', '')} — Sheet {sheet.get('sheet_no', '')}", meta, [
+    payload = await _pdf("MEASUREMENT BOOK (FORM CPWD-23)", f"{sheet.get('mb_book_no', '')} — Sheet {sheet.get('sheet_no', '')}", meta, [
         {"heading": "Measurements", "columns": ["No", "Description", "L (m)", "B (m)", "D/H (m)", "Nos", "Qty"],
          "rows": rows, "totals": ["", "", "", "", "", "TOTAL", _fmt(sheet.get("current_qty"), 3)],
          "money_cols": set(), "aligns": ["C", "L", "R", "R", "R", "R", "R"], "col_widths": [10, 82, 18, 18, 18, 14, 20]},
@@ -203,7 +210,7 @@ async def export_contractor_bill(bill_id: str, format: str = "pdf", user: dict[s
              "totals": ["NET PAYABLE", bill.get("net_payable", 0)], "money_cols": [1], "col_widths": [60, 20]},
         ])
         return _download(payload, base + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    payload = pdf_report(
+    payload = await _pdf(
         f"RUNNING ACCOUNT BILL — {bill.get('bill_no', '')}" if bill.get("bill_type") == "RA" else f"FINAL BILL — {bill.get('bill_no', '')}",
         f"Bill #{bill.get('ra_number', 1)} · {bill.get('period_from', '')} to {bill.get('period_to', '')}", meta, [
             {"heading": "Bill of Quantities Billed", "columns": ["S.No", "Description", "Unit", "Prev Qty", "Curr Qty", "Cum Qty", "Rate (₹)", "Amount (₹)"],
@@ -244,7 +251,7 @@ async def export_client_bill(bill_id: str, format: str = "pdf", user: dict[str, 
             "rows": rows, "money_cols": [6, 7], "qty_cols": [3, 4, 5], "col_widths": [6, 52, 8, 11, 11, 11, 12, 14],
         }])
         return _download(payload, base + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    payload = pdf_report("CLIENT WORK EXECUTED BILL", bill.get("bill_no", ""), meta, [
+    payload = await _pdf("CLIENT WORK EXECUTED BILL", bill.get("bill_no", ""), meta, [
         {"columns": ["S.No", "Description", "Unit", "Prev Qty", "Curr Qty", "Cum Qty", "Rate (₹)", "Amount (₹)"],
          "rows": rows, "totals": ["", "GROSS VALUE EXECUTED", "", "", "", "", "", bill.get("gross", 0)],
          "money_cols": {6, 7}, "aligns": ["C", "L", "C", "R", "R", "R", "R", "R"], "col_widths": [9, 70, 11, 15, 15, 15, 17, 22]},
@@ -284,7 +291,7 @@ async def export_project_cost(project_id: str, format: str = "xlsx", user: dict[
             "columns": ["Particulars", "Value (₹)"], "rows": rows, "money_cols": [1], "col_widths": [60, 22],
         }])
         return _download(payload, base + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    payload = pdf_report("PROJECT COST REPORT", "Financial & physical rollup", meta, [
+    payload = await _pdf("PROJECT COST REPORT", "Financial & physical rollup", meta, [
         {"columns": ["Particulars", "Value"], "rows": rows, "money_cols": {1}, "aligns": ["L", "R"], "col_widths": [120, 60]},
     ], signatures=["Accountant", "Project Manager"])
     return _download(payload, base + ".pdf", "application/pdf")
@@ -312,7 +319,7 @@ async def export_deviation(project_id: str, format: str = "xlsx", user: dict[str
             "rows": rows, "money_cols": [], "qty_cols": [3, 4, 5, 6], "col_widths": [6, 50, 8, 11, 12, 12, 11, 11],
         }])
         return _download(payload, base + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    payload = pdf_report("DEVIATION STATEMENT", "Estimated vs executed vs certified quantities", meta, [
+    payload = await _pdf("DEVIATION STATEMENT", "Estimated vs executed vs certified quantities", meta, [
         {"columns": ["S.No", "Description", "Unit", "BOQ Qty", "Exec. Qty", "Cert. Qty", "Dev.", "Dev %"],
          "rows": rows, "money_cols": set(), "aligns": ["C", "L", "C", "R", "R", "R", "R", "R"],
          "col_widths": [9, 76, 12, 17, 17, 17, 17, 15]},

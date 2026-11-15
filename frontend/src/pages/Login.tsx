@@ -6,7 +6,25 @@ import { HardHat, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMe, loginRequest } from "@/lib/session";
+
+const ROLE_ACCOUNTS: { role: string; label: string; email: string }[] = [
+  { role: "super_admin", label: "Super Administrator", email: "admin@buildcorp.in" },
+  { role: "org_admin", label: "Organization Administrator", email: "orgadmin@buildcorp.in" },
+  { role: "project_manager", label: "Project Manager", email: "pm@buildcorp.in" },
+  { role: "executive_engineer", label: "Executive Engineer", email: "ee@buildcorp.in" },
+  { role: "assistant_engineer", label: "Assistant Engineer", email: "ae@buildcorp.in" },
+  { role: "junior_engineer", label: "Junior Engineer", email: "je@buildcorp.in" },
+  { role: "quantity_surveyor", label: "Quantity Surveyor", email: "qs@buildcorp.in" },
+  { role: "estimation_engineer", label: "Estimation Engineer", email: "estimation@buildcorp.in" },
+  { role: "billing_engineer", label: "Billing Engineer", email: "billing@buildcorp.in" },
+  { role: "accountant", label: "Accountant", email: "accounts@buildcorp.in" },
+  { role: "contractor", label: "Contractor", email: "contractor@buildcorp.in" },
+  { role: "client_representative", label: "Client Representative", email: "client@buildcorp.in" },
+  { role: "auditor", label: "Auditor", email: "auditor@buildcorp.in" },
+  { role: "viewer", label: "Management Viewer", email: "viewer@buildcorp.in" },
+];
 
 const DEMO_ACCOUNTS: { label: string; email: string }[] = [
   { label: "Super Admin", email: "admin@buildcorp.in" },
@@ -23,6 +41,7 @@ const DEMO_ACCOUNTS: { label: string; email: string }[] = [
 
 export default function Login() {
   const qc = useQueryClient();
+  const [role, setRole] = useState("super_admin");
   const [email, setEmail] = useState("admin@buildcorp.in");
   const [password, setPassword] = useState("Build@2026");
   const [error, setError] = useState("");
@@ -96,7 +115,27 @@ export default function Login() {
             }}
           >
             <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
+              <Label>Sign in as (role)</Label>
+              <Select value={role} onValueChange={(v) => {
+                const acc = ROLE_ACCOUNTS.find((r) => r.role === v);
+                setRole(v);
+                if (acc) { setEmail(acc.email); setPassword("Build@2026"); setError(""); }
+              }}>
+                <SelectTrigger className="w-full" data-testid="login-role-select">
+                  <SelectValue>{ROLE_ACCOUNTS.find((r) => r.role === role)?.label ?? "Select your role"}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLE_ACCOUNTS.map((r) => (
+                    <SelectItem key={r.role} value={r.role} data-testid={`login-role-option-${r.role}`}>{r.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground" data-testid="login-role-hint">
+                Login ID for this role: <span className="font-mono">{email}</span> — permissions and visible projects follow the selected role.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="email">Email (login ID)</Label>
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required data-testid="login-email" autoComplete="username" />
             </div>
             <div className="space-y-1.5">

@@ -212,11 +212,15 @@ async def approve_estimate(estimate_id: str, user: dict[str, Any] = Depends(requ
     est["history"] = est.get("history", []) + [{"action": "approved", "by": user["name"], "at": datetime.now().isoformat(), "note": ""}]
     await db.estimates.replace_one({"id": estimate_id}, est)
 
-    # Materialize into the BOQ — the project-wide single source of truth.
+    # Materialize into the BOQ — the project-wide single source of truth. A revised estimate
+    # updates its parent's BOQ rows in place (same item ids) so MB sheets and bills stay linked.
+    lineage = [estimate_id] + ([est["parent_estimate_id"]] if est.get("parent_estimate_id") else [])
     existing = {
         b["estimate_item_id"]: b
-        for b in await db.boq_items.find({"estimate_id": estimate_id}).to_list(1000)
+        for b in await db.boq_items.find({"estimate_id": {"$in": lineage}}).to_list(1000)
     }
+    if est.get("parent_estimate_id"):
+        await db.estimates.update_one({"id": est["parent_estimate_id"]}, {"$set": {"status": "superseded"}})
     keep: set[str] = set()
     for n, item in enumerate(est["items"], 1):
         keep.add(item["id"])
@@ -253,6 +257,65 @@ async def reject_estimate(estimate_id: str, note: str = "Returned for correction
     await db.estimates.replace_one({"id": estimate_id}, est)
     await _audit(user, "reject", est, f"Returned {est['estimate_no']}: {note[:120]}")
     return clean(est)
+
+
+@router.post("/estimates/{estimate_id}/revise", response_model=Estimate)
+async def revise_estimate(estimate_id: str, user: dict[str, Any] = Depends(require("estimate:write"))):
+    """Create a Revised Estimate (next version) from an approved one. Item ids are kept so
+    the comparison and the BOQ sync can line items up."""
+    src = await _project_estimate(estimate_id, user)
+    if src["status"] != "approved":
+        raise HTTPException(status_code=409, detail="Only an approved estimate can be revised")
+    if await db.estimates.find_one({"parent_estimate_id": estimate_id, "status": {"$nin": ["approved", "superseded"]}}):
+        raise HTTPException(status_code=409, detail="A revision of this estimate is already in progress")
+    count = await db.estimates.count_documents({"project_id": src["project_id"]})
+    project = await db.projects.find_one({"id": src["project_id"]})
+    doc = {
+        **{k: v for k, v in src.items() if k != "_id"},
+        "id": str(uuid.uuid4()),
+        "estimate_no": f"EST-{project['code']}-{count + 1:02d}",
+        "type": "revised",
+        "title": f"Revised Estimate v{int(src.get('version', 1)) + 1} — {src.get('title', '')}"[:120],
+        "status": "draft", "version": int(src.get("version", 1)) + 1, "parent_estimate_id": estimate_id,
+        "items": [dict(i) for i in src.get("items", [])],
+        "submitted_by": "", "submitted_by_name": "", "verified_by": "", "verified_by_name": "",
+        "approved_by": "", "approved_by_name": "", "approved_at": None, "rejection_note": "",
+        "created_by": user["id"], "created_at": datetime.now().replace(tzinfo=None),
+        "history": [{"action": "created", "by": user["name"], "at": datetime.now().isoformat(), "note": f"Revision of {src['estimate_no']}"}],
+    }
+    await db.estimates.insert_one(dict(doc))
+    await _audit(user, "create", doc, f"Created {doc['estimate_no']} as revision v{doc['version']} of {src['estimate_no']}")
+    return clean(doc)
+
+
+@router.get("/estimates/{estimate_id}/compare")
+async def compare_estimate(estimate_id: str, user: dict[str, Any] = Depends(require("estimate:read"))):
+    new = await _project_estimate(estimate_id, user)
+    if not new.get("parent_estimate_id"):
+        raise HTTPException(status_code=422, detail="This estimate has no earlier version to compare with")
+    old = await _estimate_or_404(new["parent_estimate_id"])
+    old_items = {i["id"]: i for i in old.get("items", [])}
+    new_items = {i["id"]: i for i in new.get("items", [])}
+    rows = []
+    for iid in list(old_items) + [i for i in new_items if i not in old_items]:
+        o, n = old_items.get(iid), new_items.get(iid)
+        base = n or o
+        change = "added" if not o else "removed" if not n else (
+            "changed" if (D(o["calculated_qty"]) != D(n["calculated_qty"]) or D(o["approved_rate"]) != D(n["approved_rate"])) else "same")
+        rows.append({
+            "item_id": iid, "description": base["description"], "unit": base["unit"],
+            "item_code": base.get("department_item_code") or base.get("sor_ref", ""),
+            "old_qty": o["calculated_qty"] if o else 0, "new_qty": n["calculated_qty"] if n else 0,
+            "old_rate": o["approved_rate"] if o else 0, "new_rate": n["approved_rate"] if n else 0,
+            "old_amount": o["amount"] if o else 0, "new_amount": n["amount"] if n else 0,
+            "diff_amount": money(D(n["amount"] if n else 0) - D(o["amount"] if o else 0)), "change": change,
+        })
+    return {
+        "old": {"id": old["id"], "estimate_no": old["estimate_no"], "version": old.get("version", 1), "grand_total": old["grand_total"]},
+        "new": {"id": new["id"], "estimate_no": new["estimate_no"], "version": new.get("version", 1), "grand_total": new["grand_total"]},
+        "rows": rows,
+        "diff_total": money(D(new["grand_total"]) - D(old["grand_total"])),
+    }
 
 
 # ------------------------------------------------------------------ rate analysis

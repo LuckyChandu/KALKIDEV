@@ -560,6 +560,38 @@ export interface DashboardData {
   tax_rates: Record<string, number>;
 }
 
+export interface EstimateCompareRow {
+  item_id: string;
+  description: string;
+  unit: string;
+  item_code: string;
+  old_qty: number;
+  new_qty: number;
+  old_rate: number;
+  new_rate: number;
+  old_amount: number;
+  new_amount: number;
+  diff_amount: number;
+  change: string;
+}
+
+export interface EstimateCompare {
+  old: { id: string; estimate_no: string; version: number; grand_total: number };
+  new: { id: string; estimate_no: string; version: number; grand_total: number };
+  rows: EstimateCompareRow[];
+  diff_total: number;
+}
+
+export interface Branding {
+  org_name: string;
+  department: string;
+  address: string;
+  footer_note: string;
+  signatories: string[];
+  has_logo: boolean;
+  updated_by_name: string;
+}
+
 export interface ApprovalItem {
   kind: string;
   kind_label: string;
