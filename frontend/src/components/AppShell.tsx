@@ -37,7 +37,10 @@ const NAV = [
   },
   {
     section: "Administration",
-    items: [{ to: "/admin", label: "Users, Tax & Audit", icon: Settings, perm: "user:manage" }],
+    items: [
+      { to: "/master", label: "Master Data", icon: BookOpen, perm: "project:read" },
+      { to: "/admin", label: "Users, Tax & Audit", icon: Settings, perm: "user:manage" },
+    ],
   },
 ];
 
@@ -51,6 +54,7 @@ const TITLES: Record<string, string> = {
   "/registers": "Construction Registers",
   "/reports": "Reports & Exports",
   "/admin": "Administration",
+  "/master": "Master Data",
 };
 
 function NavList({ me, onNavigate }: { me: UserOut; onNavigate?: () => void }) {

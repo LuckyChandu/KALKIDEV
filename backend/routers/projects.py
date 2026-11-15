@@ -63,7 +63,7 @@ async def get_project(project_id: str, user: dict[str, Any] = Depends(require("p
     approved_cum = await approved_cum_by_boq(project_id)
     for b in boq:
         b["executed_qty"] = approved_cum.get(b["id"], 0)
-    estimates = [clean(e) for e in await db.estimates.find({"project_id": project_id}).sort("created_at", -1).to_list(100)]
+    estimates = [clean(e) for e in await db.estimates.find({"project_id": project_id, "status": {"$ne": "deleted"}}).sort("created_at", -1).to_list(100)]
     return {"project": clean(project), "financials": fin, "boq": boq, "estimates": estimates}
 
 

@@ -38,7 +38,7 @@ const EMPTY_ITEM: DraftItem = {
   height_depth: "", nos: "1", calculated_qty: "", approved_rate: "", rate_source: "SOR", remarks: "", doc_ref: "",
 };
 
-export default function BoqTab({ projectId, can }: { projectId: string; can: (p: string) => boolean }) {
+export default function BoqTab({ projectId, department = "", can }: { projectId: string; department?: string; can: (p: string) => boolean }) {
   const qc = useQueryClient();
   const estimates = useQuery({
     queryKey: ["estimates", projectId],
@@ -62,10 +62,13 @@ export default function BoqTab({ projectId, can }: { projectId: string; can: (p:
 
   const selected = estimates.data?.find((e) => e.id === selectedId) ?? null;
   const refs = useQuery({
-    queryKey: ["references", refSearch],
-    queryFn: () => apiGet<ReferenceItem[]>(`/references?search=${encodeURIComponent(refSearch)}`),
+    queryKey: ["references", refSearch, department],
+    queryFn: () => apiGet<ReferenceItem[]>(`/references?search=${encodeURIComponent(refSearch)}&department=${encodeURIComponent(department)}`),
     enabled: itemDialog !== null,
   });
+  const [delEst, setDelEst] = useState<Estimate | null>(null);
+  const [delToken, setDelToken] = useState("");
+  const [issuedToken, setIssuedToken] = useState("");
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["estimates", projectId] });
@@ -143,6 +146,9 @@ export default function BoqTab({ projectId, can }: { projectId: string; can: (p:
     }
     if (est.parent_estimate_id) {
       actions.push({ label: `Compare with v${est.version - 1}`, testid: `estimate-compare-${est.id}`, onClick: () => setCompareId(est.id), variant: "outline" });
+    }
+    if (["draft", "rejected", "pending_verification", "verified"].includes(est.status) && can("estimate:write")) {
+      actions.push({ label: "Delete", testid: `estimate-delete-${est.id}`, onClick: () => { setDelEst(est); setDelToken(""); setIssuedToken(""); }, variant: "outline" });
     }
     return actions;
   };
@@ -363,6 +369,10 @@ export default function BoqTab({ projectId, can }: { projectId: string; can: (p:
           </DialogHeader>
           {compare.data && (
             <div className="space-y-3">
+              <div className="flex gap-2">
+                <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`/api/reports/revision/${compareId}?format=pdf`} target="_blank" rel="noreferrer" data-testid="revision-export-pdf"><FileDown className="mr-1 h-3.5 w-3.5" /> Revision BOQ PDF</a>
+                <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`/api/reports/revision/${compareId}?format=xlsx`} target="_blank" rel="noreferrer" data-testid="revision-export-xlsx"><FileSpreadsheet className="mr-1 h-3.5 w-3.5" /> Revision BOQ Excel</a>
+              </div>
               <div className="grid grid-cols-3 gap-3 text-sm">
                 <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Original total</p><Money value={compare.data.old.grand_total} className="font-semibold" /></div>
                 <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Revised total</p><Money value={compare.data.new.grand_total} className="font-semibold" /></div>
@@ -395,6 +405,33 @@ export default function BoqTab({ projectId, can }: { projectId: string; can: (p:
               </Table>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* secure deletion */}
+      <Dialog open={delEst !== null} onOpenChange={(o) => !o && setDelEst(null)}>
+        <DialogContent className="sm:max-w-md" data-testid="estimate-delete-dialog">
+          <DialogHeader><DialogTitle>Delete {delEst?.estimate_no}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">Deletion needs a one-time authorization token issued by an administrator. Deleted estimates can be rolled back by an administrator; every step is audited.</p>
+            {can("user:manage") && (
+              <div className="rounded-md border bg-[#F8FAFC] p-3">
+                <Button size="sm" variant="outline" data-testid="estimate-issue-token-button"
+                  onClick={() => delEst && apiPost<{ token: string }>(`/estimates/${delEst.id}/delete-token`).then((t) => { setIssuedToken(t.token); setDelToken(t.token); toast.success("Token issued"); }).catch((e: Error) => toast.error(e.message))}>
+                  Issue authorization token
+                </Button>
+                {issuedToken ? <p className="mt-2 font-mono text-sm font-bold" data-testid="estimate-issued-token">{issuedToken}</p> : null}
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label>Authorization token</Label>
+              <Input value={delToken} onChange={(e) => setDelToken(e.target.value)} placeholder="DEL-XXXXXXXX" data-testid="estimate-delete-token-input" />
+            </div>
+            <Button variant="destructive" className="w-full" disabled={!delToken.trim()} data-testid="estimate-delete-confirm"
+              onClick={() => delEst && run(async () => { await apiPost(`/estimates/${delEst.id}/delete?token=${encodeURIComponent(delToken.trim())}`); setDelEst(null); }, "Estimate deleted (recoverable by admin)")}>
+              Delete estimate
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

@@ -25,3 +25,11 @@ Cookie session (`/api/auth/login|logout|me`). 14 roles, RBAC in `backend/lib/aut
 - Revised estimates: POST /api/estimates/{id}/revise (approved only → draft v+1, same item ids); GET /api/estimates/{id}/compare (old vs new qty/rate/amount, change = added/removed/changed/same). Approving a revision updates the parent's BOQ rows in place and marks the parent "superseded".
 - Report branding: GET/PUT /api/config/branding, POST/GET /api/config/branding/logo (stored at backend/uploads/branding_logo.png). All PDFs use org name, sub-heading, address, logo, signatories and footer note. Admin page → Report branding card.
 - AI extraction parser decodes only the first JSON object (Gemini streaming can repeat the payload). Tested on a scanned PDF: 7/7 items read correctly.
+
+## Added (iteration 3)
+- SOR fields on reference_items: department, chapter, year, authority (+ source = SOR name, version). GET /api/references?department= returns that department's items plus common ones (empty department). Exact Match = schedule code AND unit both equal the library record (lib/doc_extract.match_kind).
+- Project.department (picked from master departments); the estimate SOR picker filters by it.
+- Revision BOQ report: GET /api/reports/revision/{estimate_id}?format=pdf|xlsx (prev/rev qty, qty diff, rate, amount diff, var %, history, signatures).
+- Master data: /api/master (GET ?type=&search=, POST, PATCH), collection master_data; types department/material/account_head/client/vendor/employee/subcontractor. Page /master. Seeded by migrate_v3.py (idempotent).
+- Secure estimate deletion: admin issues token (POST /estimates/{id}/delete-token, user:manage) → POST /estimates/{id}/delete?token= (soft delete, status "deleted") → admin revoke or roll back via POST /deletion-tokens/{id}/revoke. Approved estimates can't be deleted. All steps audited.
+- Not built: GST returns/inventory, WBS tasks, department/project-level permissions, a full subcontractor module.

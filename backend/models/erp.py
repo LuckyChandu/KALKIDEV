@@ -75,6 +75,10 @@ class ReferenceItem(BaseModel):
     base_rate: float = 0
     source: str = "DSR 2025"
     category: str = "General"
+    department: str = ""
+    chapter: str = ""
+    year: str = ""
+    authority: str = ""
     effective_from: str = ""
     version: str = "1.0"
     active: bool = True
@@ -90,7 +94,53 @@ class ReferenceItemCreate(BaseModel):
     base_rate: float = 0
     source: str = "DSR 2025"
     category: str = "General"
+    department: str = ""
+    chapter: str = ""
+    year: str = ""
+    authority: str = ""
     effective_from: str = ""
+
+
+class MasterRecord(BaseModel):
+    id: str = Field(default_factory=uuid_str)
+    type: str  # department | material | account_head | client | vendor | employee | subcontractor
+    code: str = ""
+    name: str
+    category: str = ""
+    contact: str = ""
+    details: str = ""
+    active: bool = True
+    created_by_name: str = ""
+    created_at: datetime = Field(default_factory=lambda: datetime.now().replace(tzinfo=None))
+
+
+class MasterRecordCreate(BaseModel):
+    type: str
+    code: str = ""
+    name: str
+    category: str = ""
+    contact: str = ""
+    details: str = ""
+
+
+class MasterRecordPatch(BaseModel):
+    code: str | None = None
+    name: str | None = None
+    category: str | None = None
+    contact: str | None = None
+    details: str | None = None
+    active: bool | None = None
+
+
+class DeletionToken(BaseModel):
+    id: str = Field(default_factory=uuid_str)
+    token: str
+    estimate_id: str
+    estimate_no: str = ""
+    status: str = "issued"  # issued | used | revoked | rolled_back
+    issued_by_name: str = ""
+    used_by_name: str = ""
+    created_at: datetime = Field(default_factory=lambda: datetime.now().replace(tzinfo=None))
 
 
 class ReferenceItemPatch(BaseModel):
@@ -123,12 +173,14 @@ class Project(BaseModel):
     start_date: str = ""
     completion_date: str = ""
     status: str = "active"  # active | on_hold | completed | archived
+    department: str = ""
     created_by: str = ""
     created_at: datetime = Field(default_factory=lambda: datetime.now().replace(tzinfo=None))
 
 
 class ProjectCreate(BaseModel):
     name: str
+    department: str = ""
     client: str = ""
     client_user_id: str = ""
     contractor: str = ""
@@ -147,6 +199,7 @@ class ProjectCreate(BaseModel):
 
 class ProjectPatch(BaseModel):
     name: str | None = None
+    department: str | None = None
     client: str | None = None
     client_user_id: str | None = None
     contractor: str | None = None

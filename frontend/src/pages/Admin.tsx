@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import type { AuditEntry, Branding, TaxConfig, UserOut } from "@/lib/types";
+import type { AuditEntry, Branding, DeletionToken, TaxConfig, UserOut } from "@/lib/types";
 
 const ROLES: [string, string][] = [
   ["super_admin", "Super Administrator"], ["org_admin", "Organization Administrator"], ["project_manager", "Project Manager"],
@@ -28,6 +28,7 @@ export default function Admin() {
       <PageHeader title="Administration" subtitle="Users & roles, statutory configuration with effective dates, and the immutable audit trail" />
       <UsersTab />
       <BrandingCard />
+      <DeletionTokensCard />
       <TaxTab />
       <AuditTab />
     </div>
@@ -160,6 +161,42 @@ function BrandingCard() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function DeletionTokensCard() {
+  const qc = useQueryClient();
+  const tokens = useQuery({ queryKey: ["deletion-tokens"], queryFn: () => apiGet<DeletionToken[]>("/deletion-tokens") });
+  const revoke = useMutation({
+    mutationFn: (id: string) => apiPost<{ summary: string }>(`/deletion-tokens/${id}/revoke`),
+    onSuccess: (r) => { toast.success(r.summary); qc.invalidateQueries({ queryKey: ["deletion-tokens"] }); qc.invalidateQueries({ queryKey: ["estimates"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <div className="rounded-lg border bg-white" data-testid="admin-deletion-tokens">
+      <div className="border-b px-4 py-3">
+        <h3 className="font-heading text-sm font-bold">Estimate deletion tokens</h3>
+        <p className="text-xs text-muted-foreground">Revoke an unused token, or roll back a deletion to restore the estimate.</p>
+      </div>
+      <Table>
+        <TableHeader><TableRow className="bg-[#F1F5F9]"><TableHead>Token</TableHead><TableHead>Estimate</TableHead><TableHead>Status</TableHead><TableHead>Issued / used by</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>
+          {(tokens.data ?? []).map((t) => (
+            <TableRow key={t.id} data-testid={`deletion-token-row-${t.token}`}>
+              <TableCell className="font-mono text-xs font-semibold">{t.token}</TableCell>
+              <TableCell className="text-xs">{t.estimate_no}</TableCell>
+              <TableCell><Badge variant="outline">{titleize(t.status)}</Badge></TableCell>
+              <TableCell className="text-xs">{t.issued_by_name}{t.used_by_name ? ` / ${t.used_by_name}` : ""}</TableCell>
+              <TableCell className="text-right">
+                {t.status === "issued" && <Button size="xs" variant="outline" data-testid={`token-revoke-${t.token}`} onClick={() => revoke.mutate(t.id)}>Revoke</Button>}
+                {t.status === "used" && <Button size="xs" variant="outline" data-testid={`token-rollback-${t.token}`} onClick={() => revoke.mutate(t.id)}>Roll back (restore)</Button>}
+              </TableCell>
+            </TableRow>
+          ))}
+          {!tokens.isLoading && !tokens.data?.length ? <TableRow><TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">No deletion tokens issued yet.</TableCell></TableRow> : null}
+        </TableBody>
+      </Table>
     </div>
   );
 }

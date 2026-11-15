@@ -262,6 +262,47 @@ async def export_client_bill(bill_id: str, format: str = "pdf", user: dict[str, 
     return _download(payload, base + ".pdf", "application/pdf")
 
 
+@router.get("/reports/revision/{estimate_id}")
+async def export_revision(estimate_id: str, format: str = "pdf", user: dict[str, Any] = Depends(require("report:export"))):
+    """Revised BOQ comparison: previous vs revised qty/rate/amount with variation %."""
+    from routers.estimates import compare_estimate
+
+    cmp = await compare_estimate(estimate_id, user)
+    new = await db.estimates.find_one({"id": estimate_id})
+    meta = await _project_header(new["project_id"], user) + [
+        ("Previous", f"{cmp['old']['estimate_no']} (v{cmp['old']['version']}) — {inr(cmp['old']['grand_total'])}"),
+        ("Revised", f"{cmp['new']['estimate_no']} (v{cmp['new']['version']}) — {inr(cmp['new']['grand_total'])}"),
+        ("Net variation", f"{inr(cmp['diff_total'])} ({_fmt(float(D(cmp['diff_total']) / D(cmp['old']['grand_total']) * 100) if cmp['old']['grand_total'] else 0, 2)}%)"),
+    ]
+    rows = []
+    for n, r in enumerate(cmp["rows"], 1):
+        var = float(D(r["diff_amount"]) / D(r["old_amount"]) * 100) if r["old_amount"] else (100.0 if r["new_amount"] else 0.0)
+        rows.append([n, f"[{r['item_code']}] {r['description']}", r["unit"], _fmt(r["old_qty"], 3), _fmt(r["new_qty"], 3),
+                     _fmt(money(D(r["new_qty"]) - D(r["old_qty"])), 3), _fmt(r["new_rate"]), _fmt(r["old_amount"]),
+                     _fmt(r["new_amount"]), _fmt(r["diff_amount"]), f"{var:.2f}%", r["change"].title()])
+    totals = ["", "TOTAL", "", "", "", "", "", _fmt(sum(D(r["old_amount"]) for r in cmp["rows"])),
+              _fmt(sum(D(r["new_amount"]) for r in cmp["rows"])), _fmt(sum(D(r["diff_amount"]) for r in cmp["rows"])), "", ""]
+    history = [[h.get("action", "").title(), h.get("by", ""), str(h.get("at", ""))[:16].replace("T", " "), h.get("note", "")]
+               for h in new.get("history", [])]
+    cols = ["S.No", "Description", "Unit", "Prev Qty", "Rev Qty", "Qty Diff", "Rate", "Prev Amt", "Rev Amt", "Amt Diff", "Var %", "Change"]
+    base = f"{cmp['new']['estimate_no']}-revision-comparison".replace("/", "-")
+    if format == "xlsx":
+        payload = xlsx_workbook([
+            {"name": "Revision BOQ", "title": "REVISED BOQ COMPARISON STATEMENT", "meta": meta, "columns": cols, "rows": rows,
+             "totals": totals, "money_cols": [7, 8, 9, 10], "qty_cols": [4, 5, 6], "col_widths": [6, 48, 7, 11, 11, 11, 12, 14, 14, 14, 9, 10]},
+            {"name": "History", "title": "REVISION HISTORY", "columns": ["Action", "By", "At", "Note"], "rows": history, "col_widths": [16, 24, 20, 40]},
+        ])
+        return _download(payload, base + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    payload = await _pdf("REVISED BOQ COMPARISON STATEMENT", f"{cmp['old']['estimate_no']} → {cmp['new']['estimate_no']}", meta, [
+        {"columns": cols, "rows": rows, "totals": totals, "money_cols": set(),
+         "aligns": ["C", "L", "C", "R", "R", "R", "R", "R", "R", "R", "R", "C"],
+         "col_widths": [8, 46, 9, 13, 13, 13, 14, 16, 16, 16, 10, 12]},
+        {"heading": "Revision history", "columns": ["Action", "By", "At", "Note"], "rows": history, "money_cols": set(),
+         "aligns": ["L", "L", "L", "L"], "col_widths": [30, 45, 35, 72]},
+    ], signatures=["Prepared By (QS)", "Checked By (AE)", "Approved By (EE)"])
+    return _download(payload, base + ".pdf", "application/pdf")
+
+
 # ------------------------------------------------------------------ project cost & deviation
 
 @router.get("/reports/project-cost/{project_id}")

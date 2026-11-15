@@ -73,6 +73,7 @@ from routers import (  # noqa: E402
     dashboard,
     documents,
     estimates,
+    master,
     measurements,
     projects,
     references,
@@ -90,6 +91,7 @@ api_router.include_router(bills.router)
 api_router.include_router(accounting.router)
 api_router.include_router(registers.router)
 api_router.include_router(config.router)
+api_router.include_router(master.router)
 api_router.include_router(reports.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(approvals.router)

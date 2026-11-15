@@ -20,12 +20,16 @@ router = APIRouter()
 async def list_references(
     search: str = "",
     source: str = "",
+    department: str = "",
     limit: int = Query(300, le=1000),
     user: dict[str, Any] = Depends(require("reference:read")),
 ):
     query: dict[str, Any] = {}
     if source:
         query["source"] = source
+    if department:
+        # items without a department are common to all departments
+        query["department"] = {"$in": [department, ""]}
     if search.strip():
         rx = {"$regex": search.strip(), "$options": "i"}
         query["$or"] = [{"description": rx}, {"item_code": rx}, {"category": rx}]

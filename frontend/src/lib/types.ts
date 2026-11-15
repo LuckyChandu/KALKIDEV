@@ -44,7 +44,32 @@ export interface Project {
   start_date: string;
   completion_date: string;
   status: string;
+  department: string;
   created_by: string;
+  created_at: string;
+}
+
+export interface MasterRecord {
+  id: string;
+  type: string;
+  code: string;
+  name: string;
+  category: string;
+  contact: string;
+  details: string;
+  active: boolean;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface DeletionToken {
+  id: string;
+  token: string;
+  estimate_id: string;
+  estimate_no: string;
+  status: string;
+  issued_by_name: string;
+  used_by_name: string;
   created_at: string;
 }
 
@@ -420,6 +445,10 @@ export interface ReferenceItem {
   base_rate: number;
   source: string;
   category: string;
+  department: string;
+  chapter: string;
+  year: string;
+  authority: string;
   effective_from: string;
   version: string;
   active: boolean;

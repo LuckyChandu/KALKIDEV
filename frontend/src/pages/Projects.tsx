@@ -13,10 +13,10 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { ProjectRow, UserOut } from "@/lib/types";
+import type { MasterRecord, ProjectRow, UserOut } from "@/lib/types";
 
 const EMPTY_FORM = {
-  name: "", client: "", contractor: "", agreement_no: "", work_order_no: "",
+  name: "", department: "", client: "", contractor: "", agreement_no: "", work_order_no: "",
   admin_approval_no: "", tech_sanction_no: "", location: "", description: "",
   approved_cost: "", contract_value: "", start_date: "", completion_date: "",
 };
@@ -33,6 +33,7 @@ export default function Projects() {
   const rows = useQuery({ queryKey: ["projects"], queryFn: () => apiGet<ProjectRow[]>("/projects") });
   const contractors = useQuery({ queryKey: ["contractors"], queryFn: () => apiGet<UserOut[]>("/users/contractors"), enabled: can("project:write") });
   const clients = useQuery({ queryKey: ["clients"], queryFn: () => apiGet<UserOut[]>("/users/clients"), enabled: can("project:write") });
+  const departments = useQuery({ queryKey: ["master", "department"], queryFn: () => apiGet<MasterRecord[]>("/master?type=department&active_only=true"), enabled: can("project:write") });
 
   const create = useMutation({
     mutationFn: () =>
@@ -72,6 +73,16 @@ export default function Projects() {
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="p-name">Project name *</Label>
                   <Input id="p-name" value={form.name} onChange={set("name")} data-testid="project-name-input" placeholder="e.g. Residential Tower — Whitefield Phase 3" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Department (filters SOR items in estimates)</Label>
+                  <Select value={form.department || "none"} onValueChange={(v) => setForm((f) => ({ ...f, department: v === "none" ? "" : v }))}>
+                    <SelectTrigger data-testid="project-department-select"><SelectValue>{form.department || "All departments"}</SelectValue></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">All departments</SelectItem>
+                      {departments.data?.map((d) => <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Client / Department</Label>

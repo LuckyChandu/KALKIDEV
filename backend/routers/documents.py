@@ -20,6 +20,7 @@ from lib.doc_extract import (
     SUPPORTED_EXTENSIONS,
     classify,
     extract_items,
+    match_kind,
     match_score,
 )
 from models.erp import DocumentRec, clean
@@ -233,9 +234,12 @@ async def extract_document(doc_id: str, user: dict[str, Any] = Depends(require("
             best, best_score = None, 0.0
             for ref in refs:
                 score = match_score(raw, ref)
+                # an exact code+unit hit always wins over a merely similar description
+                if match_kind(raw, ref, score) == "exact":
+                    score = max(score, 0.9)
                 if score > best_score:
                     best, best_score = ref, score
-            kind = classify(best_score)
+            kind = match_kind(raw, best, best_score)
             if kind != "unmatched":
                 matched += 1
             await db.match_suggestions.insert_one({

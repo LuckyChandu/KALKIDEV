@@ -117,6 +117,7 @@ export default function References() {
               <TableRow className="bg-[#F1F5F9]">
                 <TableHead>Code</TableHead><TableHead>Description</TableHead><TableHead>Unit</TableHead>
                 <TableHead className="text-right">Base rate</TableHead><TableHead>Schedule</TableHead>
+                <TableHead>Department / Chapter</TableHead>
                 <TableHead>Effective</TableHead><TableHead>Version</TableHead>{can("reference:write") && <TableHead />}
               </TableRow>
             </TableHeader>
@@ -127,7 +128,8 @@ export default function References() {
                   <TableCell className="max-w-96 text-xs">{r.description}</TableCell>
                   <TableCell className="text-xs">{r.unit}</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">{inr(r.base_rate)}</TableCell>
-                  <TableCell className="text-xs">{r.source}</TableCell>
+                  <TableCell className="text-xs">{r.source}{r.authority ? <span className="block text-[10px] text-muted-foreground">{r.authority} · {r.year}</span> : null}</TableCell>
+                  <TableCell className="text-xs">{r.department || "All"}<span className="block text-[10px] text-muted-foreground">{r.chapter}</span></TableCell>
                   <TableCell className="text-xs">{r.effective_from}</TableCell>
                   <TableCell className="font-mono text-xs">v{r.version}</TableCell>
                   {can("reference:write") && (
@@ -160,10 +162,15 @@ export default function References() {
 }
 
 function ReferenceForm({ onSaved }: { onSaved: () => void }) {
-  const [form, setForm] = useState({ item_code: "", description: "", unit: "", base_rate: "", source: "DSR 2025", category: "General" });
+  const [form, setForm] = useState({ item_code: "", description: "", unit: "", base_rate: "", source: "DSR 2025", category: "General", department: "", chapter: "", year: "", authority: "" });
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5"><Label>SOR name</Label><Input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} data-testid="reference-source-input" /></div>
+        <div className="space-y-1.5"><Label>Department</Label><Input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} data-testid="reference-department-input" placeholder="Building / Road …" /></div>
+        <div className="space-y-1.5"><Label>Authority</Label><Input value={form.authority} onChange={(e) => setForm({ ...form, authority: e.target.value })} data-testid="reference-authority-input" /></div>
+        <div className="space-y-1.5"><Label>Year</Label><Input value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} data-testid="reference-year-input" /></div>
+        <div className="space-y-1.5 sm:col-span-2"><Label>Chapter</Label><Input value={form.chapter} onChange={(e) => setForm({ ...form, chapter: e.target.value })} data-testid="reference-chapter-input" /></div>
         <div className="space-y-1.5"><Label>Item code</Label><Input value={form.item_code} onChange={(e) => setForm({ ...form, item_code: e.target.value })} data-testid="reference-code-input" /></div>
         <div className="space-y-1.5"><Label>Unit</Label><Input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} data-testid="reference-unit-input" /></div>
         <div className="space-y-1.5 sm:col-span-2"><Label>Description</Label><Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} data-testid="reference-description-input" /></div>

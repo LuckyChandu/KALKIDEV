@@ -295,7 +295,7 @@ export default function ProjectWorkspace() {
     <div className="space-y-6">
       <PageHeader
         title={`${p.code} — ${p.name}`}
-        subtitle={`${p.client || "—"} · ${p.contractor || "—"} · Agreement ${p.agreement_no || "—"} · WO ${p.work_order_no || "—"}`}
+        subtitle={`${p.department ? `${p.department} dept · ` : ""}${p.client || "—"} · ${p.contractor || "—"} · Agreement ${p.agreement_no || "—"} · WO ${p.work_order_no || "—"}`}
         actions={<StatusBadge status={p.status} testid="project-status-badge" />}
       />
       <div className="grid grid-cols-2 gap-4 rounded-lg border bg-white p-4 text-xs sm:grid-cols-4" data-testid="project-facts">
@@ -317,7 +317,7 @@ export default function ProjectWorkspace() {
           <TabsTrigger value="registers" data-testid="tab-registers">Registers</TabsTrigger>
         </TabsList>
         <TabsContent value="overview"><OverviewTab bundle={bundle.data} /></TabsContent>
-        <TabsContent value="boq"><BoqTab projectId={p.id} can={can} /></TabsContent>
+        <TabsContent value="boq"><BoqTab projectId={p.id} department={p.department ?? ""} can={can} /></TabsContent>
         <TabsContent value="mb">{boq.length ? <MbTab projectId={p.id} boq={boq} can={can} /> : <p className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">Approve an estimate first — the BOQ feeds the measurement book.</p>}</TabsContent>
         <TabsContent value="contractor-bills">{boq.length ? <BillingTab projectId={p.id} kind="contractor" can={can} /> : <p className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">No BOQ yet — approve an estimate to enable billing.</p>}</TabsContent>
         <TabsContent value="client-bills">{boq.length ? <BillingTab projectId={p.id} kind="client" can={can} /> : <p className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">No BOQ yet — approve an estimate to enable billing.</p>}</TabsContent>

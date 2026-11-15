@@ -80,6 +80,18 @@ def classify(score: float) -> str:
     return "unmatched"
 
 
+def match_kind(item: dict[str, Any], ref: dict[str, Any] | None, score: float) -> str:
+    """Exact Match ONLY when both the schedule code and the unit equal the library record;
+    otherwise the description score decides partial / unmatched."""
+    if not ref:
+        return "unmatched"
+    code_ok = normalize_text(str(item.get("item_code") or "")) == normalize_text(str(ref.get("item_code") or "")) != ""
+    unit_ok = normalize_text(item.get("unit") or "") == normalize_text(ref.get("unit") or "") != ""
+    if code_ok and unit_ok:
+        return "exact"
+    return "partial" if score >= 0.5 else "unmatched"
+
+
 # ---------------------------------------------------------------- file parsing
 
 def _xlsx_csv_items(path: str, ext: str) -> list[dict[str, Any]]:

@@ -71,7 +71,7 @@ async def _audit(user: dict[str, Any], action: str, est: dict[str, Any], summary
 
 @router.get("/estimates")
 async def list_estimates(project_id: str = "", user: dict[str, Any] = Depends(require("estimate:read"))):
-    query: dict[str, Any] = {}
+    query: dict[str, Any] = {"status": {"$ne": "deleted"}}
     if project_id:
         await visible_project(project_id, user)
         query["project_id"] = project_id
@@ -316,6 +316,66 @@ async def compare_estimate(estimate_id: str, user: dict[str, Any] = Depends(requ
         "rows": rows,
         "diff_total": money(D(new["grand_total"]) - D(old["grand_total"])),
     }
+
+
+# ------------------------------------------------------------------ secure deletion (token-gated, soft delete)
+
+@router.post("/estimates/{estimate_id}/delete-token")
+async def issue_delete_token(estimate_id: str, user: dict[str, Any] = Depends(require("user:manage"))):
+    import secrets as _s
+
+    est = await _project_estimate(estimate_id, user)
+    if est["status"] in ("approved", "superseded", "deleted"):
+        raise HTTPException(status_code=409, detail="Approved or BOQ-linked estimates cannot be deleted — revise them instead")
+    await db.deletion_tokens.update_many({"estimate_id": estimate_id, "status": "issued"}, {"$set": {"status": "revoked"}})
+    doc = {"id": str(uuid.uuid4()), "token": f"DEL-{_s.token_hex(4).upper()}", "estimate_id": estimate_id,
+           "estimate_no": est["estimate_no"], "status": "issued", "issued_by_name": user["name"],
+           "used_by_name": "", "created_at": datetime.now().replace(tzinfo=None)}
+    await db.deletion_tokens.insert_one(dict(doc))
+    await _audit(user, "issue_delete_token", est, f"Issued deletion token for {est['estimate_no']}")
+    return clean(doc)
+
+
+@router.post("/estimates/{estimate_id}/delete")
+async def delete_estimate(estimate_id: str, token: str = Query(...), user: dict[str, Any] = Depends(require("estimate:write"))):
+    est = await _project_estimate(estimate_id, user)
+    tok = await db.deletion_tokens.find_one({"token": token.strip().upper(), "estimate_id": estimate_id, "status": "issued"})
+    if not tok:
+        raise HTTPException(status_code=403, detail="Invalid, used or revoked deletion token")
+    if est["status"] in ("approved", "superseded", "deleted"):
+        raise HTTPException(status_code=409, detail="This estimate can no longer be deleted")
+    await db.estimates.update_one({"id": estimate_id}, {"$set": {"status": "deleted", "status_before_delete": est["status"],
+                                                                  "deleted_by_name": user["name"], "deleted_at": datetime.now().replace(tzinfo=None)}})
+    await db.deletion_tokens.update_one({"id": tok["id"]}, {"$set": {"status": "used", "used_by_name": user["name"]}})
+    await _audit(user, "delete", est, f"Deleted {est['estimate_no']} with token {tok['token']} (recoverable)")
+    return {"ok": True}
+
+
+@router.get("/deletion-tokens")
+async def list_delete_tokens(user: dict[str, Any] = Depends(require("user:manage"))):
+    rows = await db.deletion_tokens.find().sort("created_at", -1).to_list(100)
+    return [clean(r) for r in rows]
+
+
+@router.post("/deletion-tokens/{token_id}/revoke")
+async def revoke_delete_token(token_id: str, user: dict[str, Any] = Depends(require("user:manage"))):
+    tok = await db.deletion_tokens.find_one({"id": token_id})
+    if not tok:
+        raise HTTPException(status_code=404, detail="Token not found")
+    if tok["status"] == "issued":
+        await db.deletion_tokens.update_one({"id": token_id}, {"$set": {"status": "revoked"}})
+        summary = f"Revoked deletion token {tok['token']}"
+    elif tok["status"] == "used":
+        est = await _estimate_or_404(tok["estimate_id"])
+        await db.estimates.update_one({"id": est["id"]}, {"$set": {"status": est.get("status_before_delete", "draft")}})
+        await db.deletion_tokens.update_one({"id": token_id}, {"$set": {"status": "rolled_back"}})
+        summary = f"Rolled back deletion of {tok['estimate_no']} — estimate restored"
+    else:
+        raise HTTPException(status_code=409, detail=f"Token already {tok['status']}")
+    await db.audit_logs.insert_one({"id": str(uuid.uuid4()), "ts": datetime.now().replace(tzinfo=None), "user_id": user["id"],
+                                    "user_name": user["name"], "action": "revoke", "entity": "deletion_token",
+                                    "entity_id": token_id, "project_id": "", "summary": summary})
+    return {"ok": True, "summary": summary}
 
 
 # ------------------------------------------------------------------ rate analysis
