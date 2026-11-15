@@ -813,3 +813,9 @@ class StockMoveCreate(BaseModel):
     date: str = ""
     ref: str = ""
     remarks: str = ""
+
+
+class StockLevelSet(BaseModel):
+    project_id: str
+    material_id: str
+    min_qty: float

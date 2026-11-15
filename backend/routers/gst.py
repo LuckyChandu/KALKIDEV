@@ -14,7 +14,7 @@ from lib.calc import D, line_amount, money, qty
 from lib.dates import today_iso
 from lib.db import db
 from lib.reports_xlsx import xlsx_workbook
-from models.erp import GstInvoiceCreate, StockMoveCreate, clean
+from models.erp import GstInvoiceCreate, StockLevelSet, StockMoveCreate, clean
 
 router = APIRouter()
 
@@ -223,13 +223,45 @@ async def stock(project_id: str = "", user: dict[str, Any] = Depends(require("in
             a["in_value"] += D(m["value"])
         else:
             a["issued"] += D(m["qty"])
+    levels = {(lv["project_id"], lv["material_id"]): lv async for lv in db.stock_levels.find({"project_id": {"$in": ids}})}
+    for k, lv in levels.items():  # a minimum set on a material never received still counts (balance 0)
+        agg.setdefault(k, {"project_id": k[0], "material_id": k[1], "material_name": lv["material_name"], "unit": "",
+                           "received": D(0), "issued": D(0), "in_value": D(0)})
     out = []
-    for a in agg.values():
+    for k, a in agg.items():
         avg = a["in_value"] / a["received"] if a["received"] else D(0)
         bal = a["received"] - a["issued"]
+        min_qty = qty(levels[k]["min_qty"]) if k in levels else 0.0
         out.append({**a, "received": qty(a["received"]), "issued": qty(a["issued"]), "balance": qty(bal),
-                    "avg_rate": money(avg), "value": money(bal * avg), "in_value": money(a["in_value"])})
+                    "avg_rate": money(avg), "value": money(bal * avg), "in_value": money(a["in_value"]),
+                    "min_qty": min_qty, "low": min_qty > 0 and qty(bal) <= min_qty,
+                    "shortfall": qty(max(D(0), D(min_qty) - bal)) if min_qty > 0 else 0.0})
     return sorted(out, key=lambda r: r["material_name"])
+
+
+@router.put("/inventory/min-level")
+async def set_min_level(body: StockLevelSet, user: dict[str, Any] = Depends(require("inventory:write"))):
+    project = await visible_project(body.project_id, user)
+    if body.min_qty < 0:
+        raise HTTPException(status_code=422, detail="Minimum level cannot be negative")
+    m = await db.master_data.find_one({"id": body.material_id, "type": "material"})
+    if not m:
+        raise HTTPException(status_code=422, detail="Material not found in Master Data")
+    await db.stock_levels.update_one(
+        {"project_id": body.project_id, "material_id": body.material_id},
+        {"$set": {"min_qty": qty(body.min_qty), "material_name": m["name"], "updated_by_name": user["name"], "updated_at": now()}},
+        upsert=True)
+    await audit(user, "update", "stock_level", body.material_id, body.project_id,
+                f"Minimum stock for {m['name']} at {project['code']} set to {qty(body.min_qty)}")
+    return {"ok": True}
+
+
+@router.get("/inventory/alerts")
+async def stock_alerts(user: dict[str, Any] = Depends(require("inventory:read"))):
+    """Materials at or below their minimum level across every project the caller can see."""
+    rows = [r for r in await stock("", user) if r["low"]]
+    codes = {p["id"]: p["code"] async for p in db.projects.find({"id": {"$in": list({r["project_id"] for r in rows})}}, {"id": 1, "code": 1})}
+    return [{**r, "project_code": codes.get(r["project_id"], "")} for r in rows]
 
 
 @router.get("/inventory/moves")

@@ -682,5 +682,7 @@ export interface GstSummary {
   month: string; output: GstHeads; itc: GstHeads; net_payable: { cgst: number; sgst: number; igst: number; total: number };
   itc_carry_forward: { cgst: number; sgst: number; igst: number }; sales_by_rate: { gst_rate: number; taxable: number; tax: number }[];
 }
-export interface StockRow { project_id: string; material_id: string; material_name: string; unit: string; received: number; issued: number; balance: number; avg_rate: number; value: number; in_value: number }
+export interface StockRow { project_id: string; material_id: string; material_name: string; unit: string; received: number; issued: number; balance: number; avg_rate: number; value: number; in_value: number; min_qty: number; low: boolean; shortfall: number }
+export interface StockAlert extends StockRow { project_code: string }
+export interface StockLevelSet { project_id: string; material_id: string; min_qty: number }
 export interface StockMove { id: string; project_id: string; material_id: string; material_name: string; unit: string; move_type: "in" | "out"; qty: number; rate: number; value: number; date: string; ref: string; remarks: string; created_by_name: string }

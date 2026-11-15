@@ -5,11 +5,38 @@ import {
   Tooltip, XAxis, YAxis,
 } from "recharts";
 import { apiGet } from "@/lib/api";
-import { fmtMonth, inr, inrCompact, titleize } from "@/lib/format";
+import { fmtMonth, inr, inrCompact, num, titleize } from "@/lib/format";
+import { useHasPermission } from "@/lib/session";
+import { PackageX } from "lucide-react";
 import { LoadingRows, PageHeader, Progress, StatCard, StatusBadge } from "@/components/erp";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { DashboardData } from "@/lib/types";
+import type { DashboardData, StockAlert } from "@/lib/types";
+
+function StockAlerts() {
+  const can = useHasPermission();
+  const alerts = useQuery({
+    queryKey: ["stock-alerts"],
+    queryFn: () => apiGet<StockAlert[]>("/inventory/alerts"),
+    enabled: can("inventory:read"),
+    refetchInterval: 60_000,
+  });
+  const rows = alerts.data ?? [];
+  if (!rows.length) return null;
+  return (
+    <div className="rounded-lg border border-red-200 bg-red-50 p-4" data-testid="dashboard-stock-alerts">
+      <p className="flex items-center gap-1.5 text-sm font-bold text-red-800"><PackageX className="h-4 w-4" /> Material reorder alerts ({rows.length})</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {rows.map((r) => (
+          <Link key={`${r.project_id}-${r.material_id}`} to={`/projects/${r.project_id}`} data-testid={`stock-alert-${r.material_id}`}
+            className="rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs text-red-900 transition-colors duration-150 hover:bg-red-100">
+            <span className="font-mono font-semibold">{r.project_code}</span> · {r.material_name} — {num(r.balance)} {r.unit} left (min {num(r.min_qty)})
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { data, isLoading, isError } = useQuery({
@@ -30,6 +57,7 @@ export default function Dashboard() {
         title="Executive Dashboard"
         subtitle="Portfolio-wide financial and physical position"
       />
+      <StockAlerts />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total Projects" value={String(kpis?.total_projects ?? 0)} sub={`${kpis?.active_projects ?? 0} active · ${kpis?.completed_projects ?? 0} completed`} tone="sky" testid="kpi-projects" />

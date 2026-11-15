@@ -7,6 +7,7 @@ import { fmtDate } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { LoadingRows, Progress, StatCard, StatusBadge } from "@/components/erp";
 import { Field, Pick } from "@/components/Pick";
+import TaskGantt from "@/components/project/TaskGantt";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -26,6 +27,7 @@ export default function TasksTab({ projectId, boq, can }: { projectId: string; b
   const [form, setForm] = useState(EMPTY);
   const [filter, setFilter] = useState("all");
   const [historyOf, setHistoryOf] = useState<WbsTask | null>(null);
+  const [view, setView] = useState<"table" | "timeline">("table");
   const tasks = useQuery({ queryKey: ["tasks", projectId], queryFn: () => apiGet<WbsTask[]>(`/projects/${projectId}/tasks`) });
   const people = useQuery({ queryKey: ["directory"], queryFn: () => apiGet<DirectoryUser[]>("/directory/users") });
   const planner = can("task:write");
@@ -63,6 +65,12 @@ export default function TasksTab({ projectId, boq, can }: { projectId: string; b
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
           <h3 className="font-heading text-sm font-bold">Work breakdown structure</h3>
           <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-md border p-0.5" data-testid="tasks-view-toggle">
+              {(["table", "timeline"] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setView(v)} data-testid={`tasks-view-${v}`}
+                  className={`rounded px-2.5 py-1 text-xs font-medium capitalize transition-colors duration-150 ${view === v ? "bg-[#0B132B] text-white" : "text-muted-foreground hover:bg-slate-100"}`}>{v}</button>
+              ))}
+            </div>
             <Pick value={filter} onChange={setFilter} testid="tasks-filter" className="w-40"
               options={[{ value: "all", label: "All tasks" }, { value: "overdue", label: "Overdue only" }, { value: "mine", label: "Assigned to me" }, ...STATUSES]} />
             {planner ? (
@@ -88,7 +96,7 @@ export default function TasksTab({ projectId, boq, can }: { projectId: string; b
             ) : null}
           </div>
         </div>
-        {tasks.isLoading ? <div className="p-4"><LoadingRows /></div> : (
+        {tasks.isLoading ? <div className="p-4"><LoadingRows /></div> : view === "timeline" ? <TaskGantt tasks={shown} /> : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
