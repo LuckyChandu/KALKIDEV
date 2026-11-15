@@ -191,3 +191,35 @@ async def consumption(project_id: str, tolerance_pct: float = 3.0, user: dict[st
                     "status": status, "lines": r["lines"]})
     order = {"wastage": 0, "under_issued": 1, "no_norm": 2, "within_limit": 3, "no_progress": 4}
     return {"tolerance_pct": tolerance_pct, "rows": sorted(out, key=lambda x: (order[x["status"]], x["material_name"]))}
+
+
+@router.post("/rate-analysis/{ra_id}/link")
+async def link_rate_analysis(ra_id: str, boq_item_id: str, user: dict[str, Any] = Depends(require("estimate:write"))):
+    """Link a rate analysis to a BOQ item and auto-create material norms from its material
+    components (matched to stock materials by key word). Existing norms are not overwritten."""
+    ra = await db.rate_analyses.find_one({"id": ra_id})
+    if not ra:
+        raise HTTPException(status_code=404, detail="Rate analysis not found")
+    b = await db.boq_items.find_one({"id": boq_item_id})
+    if not b or (ra.get("project_id") and ra["project_id"] != b["project_id"]):
+        raise HTTPException(status_code=422, detail="BOQ item not in this rate analysis' project")
+    project = await visible_project(b["project_id"], user)
+    if ra.get("unit") and b.get("unit") and ra["unit"].lower() != b["unit"].lower():
+        raise HTTPException(status_code=422, detail=f"Unit mismatch: rate analysis is per {ra['unit']}, BOQ item is per {b['unit']}")
+    await db.rate_analyses.update_one({"id": ra_id}, {"$set": {"boq_item_id": b["id"], "project_id": b["project_id"]}})
+    created = 0
+    for s in await norm_suggestions(b["project_id"], user):
+        if s["boq_item_id"] != b["id"]:
+            continue
+        key = {"project_id": b["project_id"], "boq_item_id": b["id"], "material_id": s["material_id"]}
+        if await db.material_norms.find_one({**key, "active": True}):
+            continue
+        await db.material_norms.update_one(key, {"$set": {
+            "qty_per_unit": float(D(s["qty_per_unit"])), "active": True, "boq_serial": b.get("serial_no"),
+            "boq_description": b.get("description", ""), "boq_unit": b.get("unit", ""), "material_name": s["material_name"],
+            "source": f"Rate analysis: {ra.get('title', '')}", "updated_by_name": user["name"], "updated_at": now()},
+            "$setOnInsert": {"id": str(uuid.uuid4())}}, upsert=True)
+        created += 1
+    await audit(user, "update", "rate_analysis", ra_id, b["project_id"],
+                f"Linked '{ra.get('title', '')}' to BOQ {b.get('serial_no')} at {project['code']} — {created} material norms filled")
+    return {"ok": True, "norms_created": created}

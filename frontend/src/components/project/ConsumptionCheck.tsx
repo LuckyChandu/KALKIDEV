@@ -36,6 +36,17 @@ export default function ConsumptionCheck({ projectId, boq, can }: { projectId: s
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  const ras = useQuery({ queryKey: ["rate-analyses", projectId], queryFn: () => apiGet<{ id: string; title: string; unit: string; boq_item_id: string }[]>(`/rate-analysis?project_id=${projectId}`), enabled: writer });
+  const [link, setLink] = useState({ ra: "", boq: "" });
+  const doLink = useMutation({
+    mutationFn: () => apiPost<{ norms_created: number }>(`/rate-analysis/${link.ra}/link?boq_item_id=${link.boq}`),
+    onSuccess: (r) => {
+      toast.success(`Linked — ${r.norms_created} material norm(s) filled automatically`);
+      setLink({ ra: "", boq: "" });
+      for (const k of ["norms", "consumption", "norm-suggestions", "rate-analyses"]) qc.invalidateQueries({ queryKey: [k, projectId] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const rows = report.data?.rows ?? [];
   const pending = (sugg.data ?? []).filter((s) => !(norms.data ?? []).some((n) => n.boq_item_id === s.boq_item_id && n.material_id === s.material_id));
 
@@ -84,6 +95,15 @@ export default function ConsumptionCheck({ projectId, boq, can }: { projectId: s
       {writer ? (
         <div className="rounded-lg border bg-white p-4" data-testid="norms-panel">
           <h3 className="mb-1 font-heading text-sm font-bold">Material norms (per BOQ unit, in stock unit)</h3>
+          {ras.data?.length && can("estimate:write") ? (
+            <div className="mb-3 grid grid-cols-2 gap-3 rounded-md border bg-slate-50 p-3 sm:grid-cols-5" data-testid="ra-link-panel">
+              <div className="col-span-2"><Pick label="Rate analysis" value={link.ra} onChange={(v) => setLink({ ...link, ra: v })} testid="ra-link-select"
+                options={ras.data.map((r) => ({ value: r.id, label: `${r.title} (per ${r.unit})${r.boq_item_id ? ` · BOQ ${boq.find((b) => b.id === r.boq_item_id)?.serial_no ?? "?"}` : ""}` }))} /></div>
+              <div className="col-span-2"><Pick label="Link to BOQ item" value={link.boq} onChange={(v) => setLink({ ...link, boq: v })} testid="ra-link-boq-select"
+                options={boq.map((b) => ({ value: b.id, label: `${b.serial_no}. ${b.description.slice(0, 45)} (${b.unit})` }))} /></div>
+              <div className="flex items-end"><Button size="sm" disabled={doLink.isPending || !link.ra || !link.boq} onClick={() => doLink.mutate()} data-testid="ra-link-submit">Link & fill norms</Button></div>
+            </div>
+          ) : null}
           {pending.length ? (
             <div className="mb-3 space-y-1.5 rounded-md border border-sky-200 bg-sky-50 p-3" data-testid="norm-suggestions">
               <p className="flex items-center gap-1 text-xs font-semibold text-sky-900"><Sparkles className="h-3.5 w-3.5" /> Suggested from rate analysis</p>
