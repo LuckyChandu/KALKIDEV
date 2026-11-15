@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
-  BookOpen, Building2, Calculator, ClipboardCheck, FileSpreadsheet,
-  HardHat, LayoutDashboard, LogOut, Menu, Receipt, Settings, ShieldCheck,
+  BookOpen, Boxes, Building2, Calculator, ClipboardCheck, FileSpreadsheet,
+  HardHat, LayoutDashboard, ListChecks, LogOut, Menu, Receipt, Settings, ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -18,6 +18,7 @@ const NAV = [
       { to: "/", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard:read" },
       { to: "/projects", label: "Projects", icon: Building2, perm: "project:read" },
       { to: "/approvals", label: "Approvals", icon: ClipboardCheck, perm: "dashboard:read" },
+      { to: "/tasks", label: "Tasks & Follow-ups", icon: ListChecks, perm: "project:read" },
     ],
   },
   {
@@ -31,6 +32,7 @@ const NAV = [
     section: "Finance",
     items: [
       { to: "/accounting", label: "Accounting", icon: Calculator, perm: "accounting:read" },
+      { to: "/gst", label: "GST & Inventory", icon: Boxes, perm: "gst:read" },
       { to: "/registers", label: "Site Registers", icon: HardHat, perm: "register:read" },
       { to: "/reports", label: "Reports", icon: Receipt, perm: "report:export" },
     ],
@@ -55,6 +57,8 @@ const TITLES: Record<string, string> = {
   "/reports": "Reports & Exports",
   "/admin": "Administration",
   "/master": "Master Data",
+  "/tasks": "Tasks & Follow-ups",
+  "/gst": "GST & Inventory",
 };
 
 function NavList({ me, onNavigate }: { me: UserOut; onNavigate?: () => void }) {

@@ -38,7 +38,7 @@ export default function Admin() {
 function UsersTab() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "viewer", phone: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", role: "viewer", phone: "", department: "", designation: "" });
   const users = useQuery({ queryKey: ["users"], queryFn: () => apiGet<UserOut[]>("/users") });
 
   const create = useMutation({
@@ -46,7 +46,7 @@ function UsersTab() {
     onSuccess: () => {
       toast.success("User created");
       setOpen(false);
-      setForm({ name: "", email: "", password: "", role: "viewer", phone: "" });
+      setForm({ name: "", email: "", password: "", role: "viewer", phone: "", department: "", designation: "" });
       qc.invalidateQueries({ queryKey: ["users"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -73,6 +73,10 @@ function UsersTab() {
               <div className="space-y-1.5"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="user-name-input" /></div>
               <div className="space-y-1.5"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} data-testid="user-email-input" /></div>
               <div className="space-y-1.5"><Label>Password</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} data-testid="user-password-input" /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5"><Label>Department</Label><Input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} data-testid="user-dept-input" /></div>
+                <div className="space-y-1.5"><Label>Designation</Label><Input value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} data-testid="user-desig-input" /></div>
+              </div>
               <div className="space-y-1.5">
                 <Label>Role</Label>
                 <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
@@ -89,12 +93,16 @@ function UsersTab() {
       </div>
       {users.isLoading ? <div className="p-4"><LoadingRows rows={6} /></div> : (
         <Table>
-          <TableHeader><TableRow className="bg-[#F1F5F9]"><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Toggle</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow className="bg-[#F1F5F9]"><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Department</TableHead><TableHead>Designation</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Toggle</TableHead></TableRow></TableHeader>
           <TableBody>
             {(users.data ?? []).map((u) => (
               <TableRow key={u.id} data-testid={`user-row-${u.email}`}>
                 <TableCell className="text-xs font-medium">{u.name}</TableCell>
                 <TableCell className="text-xs">{u.email}</TableCell>
+                <TableCell><Input defaultValue={u.department} className="h-8 w-32 text-xs" data-testid={`user-dept-${u.email}`}
+                  onBlur={(e) => e.target.value !== u.department && patch.mutate({ id: u.id, body: { department: e.target.value } })} /></TableCell>
+                <TableCell><Input defaultValue={u.designation} className="h-8 w-36 text-xs" data-testid={`user-desig-${u.email}`}
+                  onBlur={(e) => e.target.value !== u.designation && patch.mutate({ id: u.id, body: { designation: e.target.value } })} /></TableCell>
                 <TableCell>
                   <Select value={u.role} onValueChange={(v) => patch.mutate({ id: u.id, body: { role: v } })}>
                     <SelectTrigger size="sm" className="w-52" data-testid={`user-role-${u.email}`}><SelectValue>{u.role_label}</SelectValue></SelectTrigger>

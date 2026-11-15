@@ -20,12 +20,14 @@ async def next_project_code() -> str:
 
 @router.get("/projects")
 async def list_projects(user: dict[str, Any] = Depends(require("project:read"))):
-    from lib.authz import project_scope_query
+    from lib.authz import access_level, project_scope_query
     from lib.agg import project_financials
 
     rows = await db.projects.find(project_scope_query(user)).sort("created_at", -1).to_list(500)
     out = []
     for p in rows:
+        if await access_level(user, p) is None:
+            continue
         clean(p)
         fin = await project_financials(p)
         out.append({"project": p, "financials": fin})

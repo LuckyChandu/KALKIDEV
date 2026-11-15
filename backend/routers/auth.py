@@ -93,6 +93,8 @@ async def create_user(body: UserCreate, user: dict[str, Any] = Depends(require("
         "password_hash": hash_password(body.password),
         "role": body.role,
         "phone": body.phone,
+        "department": body.department.strip(),
+        "designation": body.designation.strip(),
         "active": True,
     }
     import uuid as _uuid
@@ -121,6 +123,10 @@ async def patch_user(user_id: str, body: UserPatch, user: dict[str, Any] = Depen
         updates["name"] = body.name.strip()
     if body.phone is not None:
         updates["phone"] = body.phone
+    if body.department is not None:
+        updates["department"] = body.department.strip()
+    if body.designation is not None:
+        updates["designation"] = body.designation.strip()
     if body.active is not None:
         if user_id == user["id"] and not body.active:
             raise HTTPException(status_code=422, detail="You cannot disable your own account")

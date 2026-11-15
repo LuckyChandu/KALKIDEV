@@ -10,6 +10,8 @@ export interface UserOut {
   permissions: string[];
   org: string;
   phone: string;
+  department: string;
+  designation: string;
   active: boolean;
   created_at: string | null;
 }
@@ -634,3 +636,51 @@ export interface ApprovalItem {
   created_at: string | null;
   actor: string;
 }
+
+
+// ---------------------------------------------------------------- v4: access, WBS, subcontracts, GST, inventory
+
+export interface DirectoryUser { id: string; name: string; role: string; role_label: string; department: string; designation: string }
+
+export interface ProjectAccessGrant {
+  id: string; project_id: string; scope_type: "user" | "department" | "designation" | "role"; scope_value: string;
+  scope_label: string; access: "read" | "write"; active: boolean; granted_by_name: string; created_at: string;
+  revoked_by_name: string; revoked_at: string | null;
+}
+
+export interface TaskHistory { ts: string; by: string; change: string }
+export interface WbsTask {
+  id: string; project_id: string; wbs_code: string; level: number; parent_id: string; title: string; description: string;
+  assignee_id: string; assignee_name: string; start_date: string; due_date: string;
+  priority: "low" | "medium" | "high" | "critical"; status: "todo" | "in_progress" | "blocked" | "done";
+  progress: number; boq_item_id: string; boq_label: string; created_by_name: string; history: TaskHistory[];
+  overdue: boolean; days_overdue: number;
+}
+
+export interface SubcontractItem { boq_item_id: string; serial_no: number; description: string; unit: string; qty: number; rate: number; amount: number; billed_qty: number; balance_qty: number }
+export interface SubBillLine { item_index: number; description: string; unit: string; qty: number; rate: number; amount: number }
+export interface SubBill {
+  id: string; subcontract_id: string; bill_no: string; bill_date: string; remarks: string; lines: SubBillLine[];
+  gross: number; retention: number; tds: number; net: number; status: string; created_by_name: string;
+  approved_by_name: string; voucher_no: string;
+}
+export interface Subcontract {
+  id: string; project_id: string; subcontractor_id: string; subcontractor_name: string; trade: string; agreement_no: string;
+  agreement_date: string; scope: string; start_date: string; end_date: string; retention_pct: number; tds_pct: number;
+  items: SubcontractItem[]; contract_value: number; status: string; created_by_name: string; bills: SubBill[];
+  billed_amount: number; paid_amount: number; retention_held: number; progress_pct: number;
+}
+
+export interface GstLine { description: string; hsn: string; material_id: string; qty: number; unit: string; rate: number; gst_rate: number; taxable: number; tax: number }
+export interface GstInvoice {
+  id: string; invoice_type: "purchase" | "sales"; project_id: string; project_name: string; invoice_no: string; date: string;
+  month: string; party: string; party_gstin: string; interstate: boolean; lines: GstLine[]; taxable: number; cgst: number;
+  sgst: number; igst: number; total_tax: number; total: number; created_by_name: string;
+}
+export interface GstHeads { taxable: number; cgst: number; sgst: number; igst: number; total_tax: number; total: number; count: number }
+export interface GstSummary {
+  month: string; output: GstHeads; itc: GstHeads; net_payable: { cgst: number; sgst: number; igst: number; total: number };
+  itc_carry_forward: { cgst: number; sgst: number; igst: number }; sales_by_rate: { gst_rate: number; taxable: number; tax: number }[];
+}
+export interface StockRow { project_id: string; material_id: string; material_name: string; unit: string; received: number; issued: number; balance: number; avg_rate: number; value: number; in_value: number }
+export interface StockMove { id: string; project_id: string; material_id: string; material_name: string; unit: string; move_type: "in" | "out"; qty: number; rate: number; value: number; date: string; ref: string; remarks: string; created_by_name: string }

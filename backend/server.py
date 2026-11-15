@@ -34,7 +34,10 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 # Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+from fastapi import Depends  # noqa: E402
+from lib.authz import capture_method  # noqa: E402
+
+api_router = APIRouter(prefix="/api", dependencies=[Depends(capture_method)])
 
 
 # Define Models
@@ -65,8 +68,12 @@ async def get_status_checks():
 
 # Feature routers — each module exports an APIRouter folded into api_router (never onto app)
 from routers import (  # noqa: E402
+    access,
     accounting,
     approvals,
+    gst,
+    subcontracts,
+    tasks,
     auth,
     bills,
     config,
@@ -95,6 +102,10 @@ api_router.include_router(master.router)
 api_router.include_router(reports.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(approvals.router)
+api_router.include_router(access.router)
+api_router.include_router(tasks.router)
+api_router.include_router(subcontracts.router)
+api_router.include_router(gst.router)
 
 # Include the router in the main app — keep this last
 app.include_router(api_router)

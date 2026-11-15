@@ -12,6 +12,8 @@ import Registers from "@/pages/Registers";
 import Reports from "@/pages/Reports";
 import Admin from "@/pages/Admin";
 import MasterData from "@/pages/MasterData";
+import Tasks from "@/pages/Tasks";
+import Gst from "@/pages/Gst";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -30,6 +32,8 @@ export default function App() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/master" element={<MasterData />} />
+        <Route path="/tasks" element={<Tasks />} />
+        <Route path="/gst" element={<Gst />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -49,7 +49,12 @@ ALL_PERMS = {
     "document:read", "document:write", "document:verify",
     "register:read", "register:write",
     "report:export", "user:manage", "config:manage", "audit:read",
+    "task:write", "subcontract:read", "subcontract:write", "subcontract:approve",
+    "gst:read", "gst:write", "inventory:read", "inventory:write",
 }
+
+# Company-internal reads that external parties (contractor / client / viewer) must not get.
+_INTERNAL = {"subcontract:read", "gst:read", "inventory:read"}
 
 _READ = {
     "dashboard:read", "project:read", "estimate:read", "mb:read",
@@ -87,6 +92,34 @@ ROLE_PERMS: dict[str, set[str]] = {
     "auditor": _READ | {"audit:read"},
     "viewer": {"dashboard:read", "project:read", "reference:read"},
 }
+
+_EXTRA: dict[str, set[str]] = {
+    "project_manager": {"task:write", "subcontract:write", "subcontract:approve", "inventory:write"},
+    "executive_engineer": {"task:write", "subcontract:write", "subcontract:approve", "inventory:write"},
+    "assistant_engineer": {"task:write", "subcontract:write", "inventory:write"},
+    "junior_engineer": {"inventory:write"},
+    "quantity_surveyor": {"task:write", "subcontract:write", "inventory:write"},
+    "estimation_engineer": {"task:write"},
+    "billing_engineer": {"subcontract:write", "gst:write"},
+    "accountant": {"gst:write", "inventory:write"},
+}
+for _role, _perms in ROLE_PERMS.items():
+    if _role not in ("super_admin", "org_admin", "contractor", "client_representative", "viewer"):
+        _perms |= _INTERNAL | _EXTRA.get(_role, set())
+
+ADMIN_ROLES = {"super_admin", "org_admin"}
+
+# Request method of the current API call — set by `capture_method` (a dependency on
+# api_router) so project access checks can refuse writes to read-only grantees.
+import contextvars  # noqa: E402
+
+from fastapi import Request  # noqa: E402
+
+_METHOD: contextvars.ContextVar[str] = contextvars.ContextVar("req_method", default="GET")
+
+
+async def capture_method(request: Request) -> None:
+    _METHOD.set(request.method)
 
 EXTERNAL_ROLES = {"contractor", "client_representative"}
 
@@ -140,14 +173,50 @@ async def visible_project(project_id: str, user: dict[str, Any]) -> dict[str, An
         raise HTTPException(status_code=404, detail="Project not found")
     if _is_scoped(user) and not _related(user, project):
         raise HTTPException(status_code=404, detail="Project not found")
+    level = await access_level(user, project)
+    if level is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if level == "read" and _METHOD.get() not in ("GET", "HEAD", "OPTIONS"):
+        raise HTTPException(status_code=403, detail="You have read-only access to this project")
     return project
+
+
+def _grant_matches(user: dict[str, Any], g: dict[str, Any]) -> bool:
+    val = str(g.get("scope_value", "")).strip().lower()
+    st = g.get("scope_type")
+    if st == "user":
+        return val == user["id"].lower()
+    if st == "department":
+        return bool(val) and val == str(user.get("department", "")).strip().lower()
+    if st == "designation":
+        return bool(val) and val == str(user.get("designation", "")).strip().lower()
+    if st == "role":
+        return val == user.get("role", "")
+    return False
+
+
+async def access_level(user: dict[str, Any], project: dict[str, Any]) -> str | None:
+    """'write' | 'read' | None. Admins always write; external parties keep their relationship
+    scope. A project with no active grants is open to all internal roles (backward compatible);
+    once any grant exists the project becomes restricted to matching users/departments/designations."""
+    from lib.db import db
+
+    if user.get("role") in ADMIN_ROLES or _is_scoped(user):
+        return "write"
+    grants = await db.project_access.find({"project_id": project["id"], "active": True}).to_list(300)
+    if not grants:
+        return "write"
+    levels = {g.get("access", "read") for g in grants if _grant_matches(user, g)}
+    if "write" in levels:
+        return "write"
+    return "read" if levels else None
 
 
 async def scoped_project_ids(user: dict[str, Any]) -> list[str]:
     from lib.db import db
 
     rows = await db.projects.find(project_scope_query(user), {"id": 1}).to_list(2000)
-    return [r["id"] for r in rows]
+    return [r["id"] for r in rows if await access_level(user, r) is not None]
 
 
 def ensure_not_self(user: dict[str, Any], doc: dict[str, Any], *fields: str) -> None:

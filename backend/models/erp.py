@@ -40,6 +40,8 @@ class UserOut(BaseModel):
     permissions: list[str] = []
     org: str = "BuildCorp Infra Projects Pvt. Ltd."
     phone: str = ""
+    department: str = ""
+    designation: str = ""
     active: bool = True
     created_at: datetime | None = None
 
@@ -54,12 +56,16 @@ class UserCreate(BaseModel):
     password: str
     role: str
     phone: str = ""
+    department: str = ""
+    designation: str = ""
 
 
 class UserPatch(BaseModel):
     name: str | None = None
     role: str | None = None
     phone: str | None = None
+    department: str | None = None
+    designation: str | None = None
     active: bool | None = None
     password: str | None = None
 
@@ -709,3 +715,101 @@ class AuditEntry(BaseModel):
     entity_id: str = ""
     project_id: str = ""
     summary: str = ""
+
+
+# ---------------------------------------------------------------- project access (grants)
+
+class ProjectAccessCreate(BaseModel):
+    scope_type: str  # user | department | designation | role
+    scope_value: str
+    access: str = "read"  # read | write
+
+
+# ---------------------------------------------------------------- WBS / tasks
+
+class WbsTaskCreate(BaseModel):
+    title: str
+    description: str = ""
+    parent_id: str = ""
+    assignee_id: str = ""
+    start_date: str = ""
+    due_date: str = ""
+    priority: str = "medium"  # low | medium | high | critical
+    boq_item_id: str = ""
+
+
+class WbsTaskPatch(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    assignee_id: str | None = None
+    start_date: str | None = None
+    due_date: str | None = None
+    priority: str | None = None
+    status: str | None = None  # todo | in_progress | blocked | done
+    progress: float | None = None
+    remark: str | None = None
+
+
+# ---------------------------------------------------------------- subcontractors
+
+class SubcontractItemIn(BaseModel):
+    boq_item_id: str
+    qty: float
+    rate: float
+
+
+class SubcontractCreate(BaseModel):
+    subcontractor_id: str
+    agreement_no: str
+    agreement_date: str = ""
+    scope: str = ""
+    start_date: str = ""
+    end_date: str = ""
+    retention_pct: float = 5
+    tds_pct: float = 1
+    items: list[SubcontractItemIn] = []
+
+
+class SubBillLineIn(BaseModel):
+    item_index: int
+    qty: float
+
+
+class SubBillCreate(BaseModel):
+    bill_date: str = ""
+    remarks: str = ""
+    lines: list[SubBillLineIn] = []
+
+
+# ---------------------------------------------------------------- GST & inventory
+
+class GstLineIn(BaseModel):
+    description: str
+    hsn: str = ""
+    material_id: str = ""
+    qty: float
+    unit: str = ""
+    rate: float
+    gst_rate: float = 18
+
+
+class GstInvoiceCreate(BaseModel):
+    invoice_type: str  # purchase | sales
+    project_id: str = ""
+    invoice_no: str
+    date: str = ""
+    party: str
+    party_gstin: str = ""
+    interstate: bool = False
+    lines: list[GstLineIn] = []
+
+
+class StockMoveCreate(BaseModel):
+    project_id: str
+    material_id: str
+    move_type: str  # in | out
+    qty: float
+    rate: float = 0
+    date: str = ""
+    ref: str = ""
+    remarks: str = ""

@@ -12,6 +12,10 @@ import BoqTab from "@/components/project/BoqTab";
 import MbTab from "@/components/project/MbTab";
 import BillingTab from "@/components/project/BillingTab";
 import DocCenter from "@/components/DocCenter";
+import TasksTab from "@/components/project/TasksTab";
+import SubcontractTab from "@/components/project/SubcontractTab";
+import StockTab from "@/components/project/StockTab";
+import AccessTab from "@/components/project/AccessTab";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -315,6 +319,10 @@ export default function ProjectWorkspace() {
           <TabsTrigger value="documents" data-testid="tab-documents">Documents</TabsTrigger>
           <TabsTrigger value="accounting" data-testid="tab-accounting">Accounting</TabsTrigger>
           <TabsTrigger value="registers" data-testid="tab-registers">Registers</TabsTrigger>
+          <TabsTrigger value="tasks" data-testid="tab-tasks">WBS & Tasks</TabsTrigger>
+          {can("subcontract:read") ? <TabsTrigger value="subcontracts" data-testid="tab-subcontracts">Subcontractors</TabsTrigger> : null}
+          {can("inventory:read") ? <TabsTrigger value="stock" data-testid="tab-stock">Stock</TabsTrigger> : null}
+          {can("user:manage") ? <TabsTrigger value="access" data-testid="tab-access">Access</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="overview"><OverviewTab bundle={bundle.data} /></TabsContent>
         <TabsContent value="boq"><BoqTab projectId={p.id} department={p.department ?? ""} can={can} /></TabsContent>
@@ -324,6 +332,10 @@ export default function ProjectWorkspace() {
         <TabsContent value="documents"><DocCenter projectId={p.id} /></TabsContent>
         <TabsContent value="accounting"><ProjectAccountingTab projectId={p.id} can={can} /></TabsContent>
         <TabsContent value="registers"><ProjectRegistersTab projectId={p.id} /></TabsContent>
+        <TabsContent value="tasks"><TasksTab projectId={p.id} boq={boq} can={can} /></TabsContent>
+        {can("subcontract:read") ? <TabsContent value="subcontracts"><SubcontractTab projectId={p.id} boq={boq} can={can} /></TabsContent> : null}
+        {can("inventory:read") ? <TabsContent value="stock"><StockTab projectId={p.id} can={can} /></TabsContent> : null}
+        {can("user:manage") ? <TabsContent value="access"><AccessTab projectId={p.id} /></TabsContent> : null}
       </Tabs>
     </div>
   );
