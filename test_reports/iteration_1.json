@@ -1,0 +1,39 @@
+{
+  "iteration": 1,
+  "summary": "Verified SOR (references) page 'Chapter-wise items' tab: tab rendering/columns, schedule picker, row/chapter/global selection, soft bulk-delete UI flow, bulk-delete backend auth+validation, and regex-safe search. 4 checks total (2 browser, 2 backend) covering 4 acceptance_matrix criteria.",
+  "passed": 4,
+  "failed": 0,
+  "bugs": [],
+  "action_items": [],
+  "retest_needed": false,
+  "checks": [
+    {
+      "criterion": "SOR page (/references) -> 'SOR master tools' section has a 'Chapter-wise items' tab",
+      "name": "sor-chapter-items-tab-shows-grouped-columns",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Logged in as admin@buildcorp.in, navigated to /references via 'SOR / DSR Library' nav, clicked sor-tab-items, confirmed sor-chapter-items + sor-items-source visible, and table text contains headers Item Code, Parent Code, Description, Unit, Rate. Re-ran successfully against public preview URL too."
+    },
+    {
+      "criterion": "Row selection, chapter select-all and global select-all",
+      "name": "sor-items-selection-and-delete",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Created 2 tscheck-sel-* items via POST /api/references (source='QA TEST SOR', chapter='QA Chapter'). In Chapter-wise items UI: single row checkbox -> 'Delete selected (1)'; chapter header checkbox selected both -> count>=2; global 'Select all (N)' selected N items matching the label; toggles back to 0 correctly. Then selected only the QA Chapter rows and deleted."
+    },
+    {
+      "criterion": "Delete selected items (soft) via POST /api/references/bulk-delete",
+      "name": "sor-items-selection-and-delete (UI) + test_tscheck_sor_bulk_delete.py (backend)",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "UI: clicked Delete selected, confirmed native dialog, awaited POST /api/references/bulk-delete response status 200 with deleted>=2; rows for codeA/codeB disappeared from Chapter-wise items (toHaveCount(0)). Backend: test_bulk_delete_happy_path creates 2 tscheck-sor-* items, POST bulk-delete returns deleted==2, GET /references?source=QA TEST SOR shows those ids with active=false (soft delete, per spec_deviations items remain in raw list but inactive). test_bulk_delete_forbidden_for_non_writer: je@buildcorp.in POST bulk-delete -> 403. test_bulk_delete_empty_ids_rejected: ids=[] -> 422."
+    },
+    {
+      "criterion": "SOR search is regex-safe",
+      "name": "test_tscheck_sor_search_regex_safe.py",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/references?search=(a+)+$ -> 200 in <10s (server escapes via re.escape before compiling, confirmed in routers/references.py line 40), response is a list. Normal term search 'cum' also -> 200."
+    }
+  ]
+}

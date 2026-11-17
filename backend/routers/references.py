@@ -12,7 +12,7 @@ from lib.authz import require
 from lib.calc import money
 from lib.db import db
 from lib.doc_extract import _xlsx_csv_items
-from models.erp import ReferenceItem, ReferenceItemCreate, ReferenceItemPatch, clean
+from models.erp import BulkIds, ReferenceItem, ReferenceItemCreate, ReferenceItemPatch, clean
 
 router = APIRouter()
 
@@ -37,7 +37,7 @@ async def list_references(
         # items without a department are common to all departments
         query["department"] = {"$in": [department, ""]}
     if search.strip():
-        rx = {"$regex": search.strip(), "$options": "i"}
+        rx = {"$regex": re.escape(search.strip()[:100]), "$options": "i"}
         query["$or"] = [{"description": rx}, {"item_code": rx}, {"category": rx}]
     rows = await db.reference_items.find(query).sort([("source", 1), ("item_code", 1)]).to_list(limit)
     return await with_hierarchy([clean(r) for r in rows])
@@ -452,3 +452,19 @@ async def _import_template(rows: list[dict[str, str]], fallback_source: str, eff
         "summary": f"Template import {filename}: {imported} imported, {skipped} skipped, {len(warnings)} warnings",
     })
     return {"imported": imported, "skipped": skipped, "total_parsed": len(rows), "warnings": warnings[:50]}
+
+
+@router.post("/references/bulk-delete")
+async def bulk_delete_references(body: BulkIds, user: dict[str, Any] = Depends(require("reference:write"))):
+    """Soft delete (active=False) of selected SOR items — removed from library/picker, kept for audit."""
+    ids = list({i for i in body.ids if i})[:5000]
+    if not ids:
+        raise HTTPException(status_code=422, detail="Select at least one item")
+    res = await db.reference_items.update_many({"id": {"$in": ids}, "active": {"$ne": False}},
+                                               {"$set": {"active": False, "deleted_by": user["name"], "deleted_at": datetime.now().replace(tzinfo=None)}})
+    await db.audit_logs.insert_one({
+        "id": str(uuid.uuid4()), "ts": datetime.now().replace(tzinfo=None), "user_id": user["id"], "user_name": user["name"],
+        "action": "delete", "entity": "reference_items", "entity_id": "bulk",
+        "summary": f"Deleted {res.modified_count} SOR items (soft)",
+    })
+    return {"deleted": res.modified_count}

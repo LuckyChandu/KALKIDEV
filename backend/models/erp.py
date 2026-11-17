@@ -844,3 +844,7 @@ class MaterialNormCreate(BaseModel):
     boq_item_id: str
     material_id: str
     qty_per_unit: float
+
+
+class BulkIds(BaseModel):
+    ids: list[str]
