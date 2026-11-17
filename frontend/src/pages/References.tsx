@@ -100,53 +100,6 @@ export default function References() {
         )}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Input className="w-72" placeholder="Search descriptions, item codes…" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="reference-search-input" />
-        <Select value={sourceFilter} onValueChange={setSourceFilter}>
-          <SelectTrigger className="w-52" data-testid="reference-source-filter"><SelectValue>{sourceFilter === "all" ? "All schedules" : sourceFilter}</SelectValue></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All schedules</SelectItem>
-            {(sources.data ?? []).map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <span className="text-xs text-muted-foreground">{refs.data?.length ?? 0} items</span>
-      </div>
-
-      {refs.isLoading ? <LoadingRows rows={8} /> : refs.data?.length ? (
-        <div className="rounded-lg border bg-white" data-testid="reference-table">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-[#F1F5F9]">
-                <TableHead>Code</TableHead><TableHead>Description</TableHead><TableHead>Unit</TableHead>
-                <TableHead className="text-right">Base rate</TableHead><TableHead>Schedule</TableHead>
-                <TableHead>Department / Chapter</TableHead>
-                <TableHead>Effective</TableHead><TableHead>Version</TableHead>{can("reference:write") && <TableHead />}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {refs.data.map((r) => (
-                <TableRow key={r.id} data-testid={`reference-row-${r.item_code}`}>
-                  <TableCell className="font-mono text-xs font-semibold">{r.item_code}</TableCell>
-                  <TableCell className="max-w-96 text-xs">{r.description}</TableCell>
-                  <TableCell className="text-xs">{r.unit}</TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">{inr(r.base_rate)}</TableCell>
-                  <TableCell className="text-xs">{r.source}{r.authority ? <span className="block text-[10px] text-muted-foreground">{r.authority} · {r.year}</span> : null}</TableCell>
-                  <TableCell className="text-xs">{r.department || "All"}<span className="block text-[10px] text-muted-foreground">{r.chapter}</span></TableCell>
-                  <TableCell className="text-xs">{r.effective_from}</TableCell>
-                  <TableCell className="font-mono text-xs">v{r.version}</TableCell>
-                  {can("reference:write") && (
-                    <TableCell className="text-right">
-                      <Button size="xs" variant="outline" data-testid={`reference-rate-edit-${r.item_code}`} onClick={() => { setRateEdit(r); setNewRate(String(r.base_rate)); }}>Rate</Button>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : (
-        <Empty label="No reference items" hint="Import your departmental SOR/DSR spreadsheet — every uploaded document matches against this library." />
-      )}
 
       <Dialog open={rateEdit !== null} onOpenChange={(o) => !o && setRateEdit(null)}>
         <DialogContent className="sm:max-w-md" data-testid="reference-rate-dialog">
