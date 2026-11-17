@@ -457,6 +457,9 @@ export interface ReferenceItem {
   is_heading: boolean;
   level: number;
   full_description: string;
+  sub_item?: string;
+  hierarchy_level?: string;
+  validation_status?: string;
   active: boolean;
   rate_history: { rate: number; effective_from: string; changed_by: string; changed_at: string }[];
   created_at: string;
@@ -709,6 +712,14 @@ export interface ConsumptionReport { tolerance_pct: number; rows: ConsumptionRow
 
 export interface SorIssue { id: string; item_code: string; source: string; severity: "critical" | "high" | "medium" | "low"; issue: string; snippet: string }
 export interface SorValidation { checked: number; issues: SorIssue[]; counts: Record<string, number> }
-export interface SorCompareRow { item_code: string; description: string; unit: string; base_rate: number | null; target_rate: number | null; diff: number | null; pct: number | null; status: "changed" | "same" | "added" | "removed"; unit_changed: boolean }
+export interface SorCompareRow { base_id: string; target_id: string; item_code: string; description: string; unit: string; base_rate: number | null; target_rate: number | null; diff: number | null; pct: number | null; status: "changed" | "same" | "added" | "removed"; unit_changed: boolean }
 export interface SorCompare { base: string; target: string; rows: SorCompareRow[]; counts: Record<string, number> }
 export interface SorImport { id: string; ts: string; file_name: string; source: string; processed: number; imported: number; skipped: number; warnings: number; by: string; notes: string }
+
+export interface SorStagingRow {
+  id: string; seq: number; schedule: string; department: string; file_name: string; chapter: string; item_no: string; sub_item: string;
+  item_code: string; parent_code: string; description: string; unit: string; rate_raw: string; rate: number; rate_leftover: string;
+  hierarchy_level: string; is_heading: boolean; status: "verified" | "warning" | "error"; messages: string[];
+}
+export interface SorStagingList { rows: SorStagingRow[]; counts: Record<string, number>; total: number }
+export interface SorFileInfo { id: string; file_name: string; size_mb: number; format: string; pages: number; rows: number; text_layer: boolean }

@@ -162,6 +162,11 @@ class ReferenceItemPatch(BaseModel):
     parent_code: str | None = None
     is_heading: bool | None = None
     chapter: str | None = None
+    item_code: str | None = None
+    sub_item: str | None = None
+    hierarchy_level: str | None = None  # chapter | main | sub | nested
+    validation_status: str | None = None  # verified | warning | error
+    specification: str | None = None
     specification: str | None = None
     category: str | None = None
     active: bool | None = None
@@ -848,3 +853,29 @@ class MaterialNormCreate(BaseModel):
 
 class BulkIds(BaseModel):
     ids: list[str]
+
+
+class SorStagingPatch(BaseModel):
+    chapter: str | None = None
+    item_no: str | None = None
+    sub_item: str | None = None
+    description: str | None = None
+    unit: str | None = None
+    rate: str | None = None
+    parent_code: str | None = None
+    hierarchy_level: str | None = None
+
+
+class SorExtractRequest(BaseModel):
+    file_id: str
+    schedule: str
+    department: str = ""
+    preserve_hierarchy: bool = True
+    merge_multiline: bool = True
+    strict_rate: bool = True
+
+
+class SorCommitRequest(BaseModel):
+    ids: list[str] = []  # empty = all verified rows
+    version: str = "1.0"
+    effective_from: str = ""

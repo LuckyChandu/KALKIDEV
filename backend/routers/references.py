@@ -110,6 +110,19 @@ async def patch_reference(item_id: str, body: ReferenceItemPatch, user: dict[str
                 cur, hops = parent.get("parent_code", ""), hops + 1
     if updates.get("unit") is not None:
         updates["unit"] = updates["unit"].strip()
+    if "hierarchy_level" in updates and updates["hierarchy_level"] not in ("chapter", "main", "sub", "nested"):
+        raise HTTPException(status_code=422, detail="Unknown hierarchy level")
+    if "validation_status" in updates and updates["validation_status"] not in ("verified", "warning", "error"):
+        raise HTTPException(status_code=422, detail="Unknown validation status")
+    if updates.get("hierarchy_level") == "chapter":
+        updates["is_heading"] = True
+    new_code = (updates.pop("item_code", None) or "").strip()
+    if new_code and new_code != ref["item_code"]:
+        if await db.reference_items.find_one({"item_code": new_code, "source": ref.get("source", ""), "id": {"$ne": item_id}}):
+            raise HTTPException(status_code=409, detail=f"Item code {new_code} already exists in this schedule")
+        updates["item_code"] = new_code
+        await db.reference_items.update_many({"source": ref.get("source", ""), "parent_code": ref["item_code"]},
+                                             {"$set": {"parent_code": new_code}})
     if "base_rate" in updates and updates["base_rate"] != ref.get("base_rate"):
         updates["base_rate"] = money(updates["base_rate"])
         history = ref.get("rate_history", [])
@@ -252,7 +265,8 @@ async def compare_editions(base: str, target: str, user: dict[str, Any] = Depend
         else:
             diff, pct, status = None, None, ("added" if y else "removed")
         r = y or x
-        out.append({"item_code": r["item_code"], "description": r.get("description", ""), "unit": r.get("unit", ""),
+        out.append({"base_id": x["id"] if x else "", "target_id": y["id"] if y else "",
+                    "item_code": r["item_code"], "description": r.get("description", ""), "unit": r.get("unit", ""),
                     "base_rate": br, "target_rate": tr, "diff": diff, "pct": pct, "status": status,
                     "unit_changed": bool(x and y and str(x.get("unit", "")).lower() != str(y.get("unit", "")).lower())})
     return {"base": base, "target": target, "rows": out,

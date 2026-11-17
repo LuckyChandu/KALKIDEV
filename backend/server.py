@@ -85,6 +85,7 @@ from routers import (  # noqa: E402
     projects,
     purchasing,
     references,
+    sor_staging,
     registers,
     reports,
 )
@@ -107,6 +108,7 @@ api_router.include_router(access.router)
 api_router.include_router(tasks.router)
 api_router.include_router(subcontracts.router)
 api_router.include_router(gst.router)
+api_router.include_router(sor_staging.router)
 api_router.include_router(purchasing.router)
 
 # Include the router in the main app — keep this last
