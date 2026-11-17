@@ -1,24 +1,34 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { apiPost } from "@/lib/api";
+import { apiPost, apiUpload } from "@/lib/api";
+import { Input } from "@/components/ui/input";
 import { Field, Pick } from "@/components/Pick";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { SorMaster } from "@/lib/types";
+import type { SorFileInfo, SorMaster } from "@/lib/types";
 
 const CATS = ["Building", "Road", "Water Supply", "Sewerage", "Electrical", "Bridge", "Irrigation", "Mechanical", "Other"].map((c) => ({ value: c, label: c }));
 const EMPTY = { title: "", authority: "", state: "", department: "", category: "Building", code: "", year: "", revision: "", publication_date: "", effective_date: "", region: "", source_ref: "", remarks: "" };
 
-export default function SorMasterForm({ open, onClose, onSaved, nextNo }: { open: boolean; onClose: () => void; onSaved: (m: SorMaster, proceed: boolean) => void; nextNo: string }) {
+export default function SorMasterForm({ open, onClose, onSaved, nextNo }: { open: boolean; onClose: () => void; onSaved: (m: SorMaster, proceed: boolean, info?: SorFileInfo) => void; nextNo: string }) {
   const qc = useQueryClient();
   const [f, setF] = useState(EMPTY);
+  const [file, setFile] = useState<File | null>(null);
   const set = (k: keyof typeof EMPTY) => (v: string) => setF({ ...f, [k]: v });
   const save = useMutation({
-    mutationFn: (proceed: boolean) => apiPost<SorMaster>("/sor-masters", f).then((m) => ({ m, proceed })),
-    onSuccess: ({ m, proceed }) => { toast.success(`${m.record_no} saved`); qc.invalidateQueries({ queryKey: ["sor-masters"] }); setF(EMPTY); onSaved(m, proceed); },
+    mutationFn: async (proceed: boolean) => {
+      const m = await apiPost<SorMaster>("/sor-masters", f);
+      let info: SorFileInfo | undefined;
+      if (proceed && file) { const fd = new FormData(); fd.append("file", file); info = await apiUpload<SorFileInfo>("/sor-staging/analyze", fd); }
+      return { m, proceed, info };
+    },
+    onSuccess: ({ m, proceed, info }) => {
+      toast.success(info ? `${m.record_no} saved · ${info.file_name} analysed (${info.format === "PDF" ? `${info.pages} pages` : `${info.rows} rows`})` : `${m.record_no} saved`);
+      qc.invalidateQueries({ queryKey: ["sor-masters"] }); setF(EMPTY); setFile(null); onSaved(m, proceed, info);
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const ok = f.title.trim() && f.authority.trim() && f.year.trim() && f.category;
@@ -44,11 +54,16 @@ export default function SorMasterForm({ open, onClose, onSaved, nextNo }: { open
           <Field label="Applicable Area / Region" value={f.region} onChange={set("region")} testid="sor-master-region" />
           <div className="sm:col-span-2"><Field label="Original Source File / Gazetted Order Reference" value={f.source_ref} onChange={set("source_ref")} testid="sor-master-source" /></div>
           <div className="space-y-1.5 sm:col-span-3"><Label>Remarks & Technical Specifications Notes</Label><Textarea rows={3} value={f.remarks} onChange={(e) => setF({ ...f, remarks: e.target.value })} data-testid="sor-master-remarks" /></div>
+          <div className="space-y-1.5 rounded-md border border-dashed bg-slate-50 p-3 sm:col-span-3" data-testid="sor-master-upload">
+            <Label>2. Upload SOR file (PDF / Excel / CSV) — analysed on "Save & Proceed"</Label>
+            <Input type="file" accept=".pdf,.xlsx,.xls,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="sor-master-file" />
+            {file ? <p className="text-[11px] text-muted-foreground" data-testid="sor-master-file-info">{file.name} · {(file.size / 1048576).toFixed(2)} MB · {file.name.split(".").pop()?.toUpperCase()}</p> : null}
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} data-testid="sor-master-cancel">Cancel</Button>
           <Button variant="outline" disabled={!ok || save.isPending} onClick={() => save.mutate(false)} data-testid="sor-master-save">Save Master Record</Button>
-          <Button disabled={!ok || save.isPending} onClick={() => save.mutate(true)} data-testid="sor-master-save-proceed">Save & Proceed to Upload</Button>
+          <Button disabled={!ok || save.isPending} onClick={() => save.mutate(true)} data-testid="sor-master-save-proceed">{save.isPending ? "Saving & analysing…" : file ? "Save & Analyse File" : "Save & Proceed to Upload"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

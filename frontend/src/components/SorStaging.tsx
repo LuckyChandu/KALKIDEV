@@ -187,8 +187,9 @@ export default function SorStaging({ sources }: { sources: string[] }) {
         )}
       </div>
       <SorMasterForm open={masterOpen} onClose={() => setMasterOpen(false)} nextNo={`SOR-${String((masters.data?.length ?? 0) + 1).padStart(4, "0")}`}
-        onSaved={(m, proceed) => { setMasterOpen(false); setMasterId(m.id); setCfg((c) => ({ ...c, schedule: m.title, department: m.category }));
-          if (proceed) setTimeout(() => document.querySelector<HTMLInputElement>('[data-testid="sor-staging-file"]')?.click(), 200); }} />
+        onSaved={(m, proceed, fileInfo) => { setMasterOpen(false); setMasterId(m.id); setCfg((c) => ({ ...c, schedule: m.title, department: m.category }));
+          if (fileInfo) setInfo(fileInfo);
+          else if (proceed) setTimeout(() => document.querySelector<HTMLInputElement>('[data-testid="sor-staging-file"]')?.click(), 200); }} />
       <SorEditDialog open={!!editing} initial={editing ? toEdit(editing) : null} onClose={() => setEditing(null)} saving={patch.isPending} showStatus={false}
         onSave={(v) => editing && patch.mutate({ id: editing.id, body: { chapter: v.chapter, item_no: v.item_no, sub_item: v.sub_item, description: v.description, unit: v.unit, rate: v.rate, parent_code: v.parent_code, hierarchy_level: v.hierarchy_level } })} />
     </div>
