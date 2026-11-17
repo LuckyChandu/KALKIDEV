@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from lib.authz import require
 from lib.calc import money
 from lib.db import db
-from models.erp import BulkIds, SorCommitRequest, SorExtractRequest, SorStagingPatch, clean
+from models.erp import BulkIds, SorCommitRequest, SorExtractRequest, SorMasterCreate, SorStagingPatch, clean
 
 router = APIRouter()
 
@@ -210,8 +210,13 @@ async def extract(body: SorExtractRequest, user: dict[str, Any] = Depends(requir
     f = await db.sor_staging_files.find_one({"id": body.file_id})
     if not f or not os.path.exists(f["path"]):
         raise HTTPException(status_code=404, detail="Uploaded file not found — analyse it again")
+    if body.sor_master_id:
+        m = await db.sor_masters.find_one({"id": body.sor_master_id})
+        if not m:
+            raise HTTPException(status_code=404, detail="SOR master record not found")
+        body.schedule, body.department = m["title"], body.department or m.get("category", "")
     if not body.schedule.strip():
-        raise HTTPException(status_code=422, detail="Enter the target SOR name (schedule)")
+        raise HTTPException(status_code=422, detail="Choose a SOR master record or enter the SOR name")
     ext = os.path.splitext(f["path"])[1].lower()
     if ext == ".pdf":
         pages, _ = _pdf_lines(f["path"])
@@ -235,7 +240,7 @@ async def extract(body: SorExtractRequest, user: dict[str, Any] = Depends(requir
         d["hierarchy_level"] = "main" if depth == 0 else ("sub" if depth == 1 else "nested")
     for i, d in enumerate(derived):
         docs.append({**d, "id": str(uuid.uuid4()), "seq": i + 1, "batch_id": batch, "file_name": f["file_name"],
-                     "schedule": body.schedule.strip(), "department": body.department.strip(), "status": "warning",
+                     "schedule": body.schedule.strip(), "department": body.department.strip(), "sor_master_id": body.sor_master_id, "status": "warning",
                      "messages": [], "created_by": user["name"], "created_at": _now()})
     if docs:
         await db.sor_staging.insert_many(docs)
@@ -314,7 +319,9 @@ async def commit(body: SorCommitRequest, user: dict[str, Any] = Depends(require(
     rows = await db.sor_staging.find(q).sort([("seq", 1)]).to_list(20000)
     eff = body.effective_from or datetime.now().strftime("%Y-%m-%d")
     committed, skipped, done_ids = 0, [], []
+    masters = {m["id"]: m async for m in db.sor_masters.find({"id": {"$in": list({r.get("sor_master_id", "") for r in rows})}})}
     for r in rows:
+        mst = masters.get(r.get("sor_master_id", ""), {})
         if r["status"] == "error":
             skipped.append(f"{r['item_code']}: {'; '.join(r.get('messages', []))}")
             continue
@@ -324,8 +331,10 @@ async def commit(body: SorCommitRequest, user: dict[str, Any] = Depends(require(
         await db.reference_items.insert_one({
             "id": str(uuid.uuid4()), "item_code": r["item_code"], "description": r["description"], "specification": "",
             "unit": r.get("unit", ""), "base_rate": r.get("rate", 0.0), "source": r["schedule"], "category": r.get("chapter", "") or "Imported",
-            "department": r.get("department", ""), "chapter": r.get("chapter", ""), "authority": r["schedule"], "effective_from": eff,
-            "version": body.version or "1.0", "parent_code": r.get("parent_code", ""), "is_heading": bool(r.get("is_heading")),
+            "department": r.get("department", ""), "chapter": r.get("chapter", ""), "authority": mst.get("authority") or r["schedule"],
+            "effective_from": body.effective_from or mst.get("effective_date") or eff, "year": mst.get("year", ""),
+            "sor_master_id": r.get("sor_master_id", ""), "state": mst.get("state", ""), "region": mst.get("region", ""),
+            "version": (body.version if body.version not in ("", "1.0") else mst.get("revision")) or "1.0", "parent_code": r.get("parent_code", ""), "is_heading": bool(r.get("is_heading")),
             "hierarchy_level": r.get("hierarchy_level", ""), "sub_item": r.get("sub_item", ""), "validation_status": r["status"],
             "active": True, "source_file": r.get("file_name", ""),
             "rate_history": [{"rate": r.get("rate", 0.0), "effective_from": eff, "changed_by": user["name"], "changed_at": datetime.now().isoformat()}],
@@ -347,3 +356,36 @@ async def commit(body: SorCommitRequest, user: dict[str, Any] = Depends(require(
     })
     await _validate_all()
     return {"committed": committed, "skipped": skipped[:50]}
+
+
+SOR_CATEGORIES = {"Building", "Road", "Water Supply", "Sewerage", "Electrical", "Bridge", "Irrigation", "Mechanical", "Other"}
+
+
+@router.get("/sor-masters")
+async def list_masters(user: dict[str, Any] = Depends(require("reference:read"))):
+    rows = await db.sor_masters.find({}).sort("created_at", -1).to_list(500)
+    out = []
+    for r in rows:
+        r = clean(r)
+        r["item_count"] = await db.reference_items.count_documents({"source": r["title"], "active": {"$ne": False}})
+        out.append(r)
+    return out
+
+
+@router.post("/sor-masters")
+async def create_master(body: SorMasterCreate, user: dict[str, Any] = Depends(require("reference:write"))):
+    title = body.title.strip()
+    if not title or not body.authority.strip() or not body.year.strip():
+        raise HTTPException(status_code=422, detail="SOR Title, Issuing Authority and Year are required")
+    if body.category not in SOR_CATEGORIES:
+        raise HTTPException(status_code=422, detail="Choose a valid SOR category")
+    if await db.sor_masters.find_one({"title": {"$regex": f"^{re.escape(title)}$", "$options": "i"}}):
+        raise HTTPException(status_code=409, detail="A SOR master with this title already exists")
+    seq = await db.sor_masters.count_documents({}) + 1
+    doc = {**body.model_dump(), "title": title, "id": str(uuid.uuid4()), "record_no": f"SOR-{seq:04d}",
+           "created_by": user["name"], "created_at": _now()}
+    await db.sor_masters.insert_one(dict(doc))
+    await db.audit_logs.insert_one({"id": str(uuid.uuid4()), "ts": _now(), "user_id": user["id"], "user_name": user["name"],
+                                    "action": "create", "entity": "sor_master", "entity_id": doc["id"],
+                                    "summary": f"Registered SOR master {doc['record_no']} — {title} ({body.authority}, {body.year})"})
+    return clean(doc)

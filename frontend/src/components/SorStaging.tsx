@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { SorFileInfo, SorStagingList, SorStagingRow } from "@/lib/types";
+import type { SorFileInfo, SorMaster, SorStagingList, SorStagingRow } from "@/lib/types";
+import SorMasterForm from "@/components/SorMasterForm";
 
 const TONE: Record<string, string> = { verified: "bg-emerald-50 text-emerald-800", warning: "bg-amber-50 text-amber-800", error: "bg-red-50 text-red-700" };
 const LEVEL: Record<string, string> = { main: "Main", sub: "Sub", nested: "Nested", chapter: "Chapter" };
@@ -26,6 +27,10 @@ export default function SorStaging({ sources }: { sources: string[] }) {
   const [editing, setEditing] = useState<SorStagingRow | null>(null);
   const [inline, setInline] = useState<{ id: string; text: string } | null>(null);
   const [commitCfg, setCommitCfg] = useState({ version: "1.0", effective_from: "" });
+  const [masterId, setMasterId] = useState("");
+  const [masterOpen, setMasterOpen] = useState(false);
+  const masters = useQuery({ queryKey: ["sor-masters"], queryFn: () => apiGet<SorMaster[]>("/sor-masters") });
+  const master = masters.data?.find((m) => m.id === masterId);
 
   const list = useQuery({ queryKey: ["sor-staging", filter], queryFn: () => apiGet<SorStagingList>(`/sor-staging${filter !== "all" ? `?status=${filter}` : ""}`) });
   const refresh = () => { qc.invalidateQueries({ queryKey: ["sor-staging"] }); };
@@ -36,7 +41,7 @@ export default function SorStaging({ sources }: { sources: string[] }) {
     onSuccess: (r) => { setInfo(r); if (!cfg.schedule) setCfg((c) => ({ ...c, schedule: r.file_name.replace(/\.[^.]+$/, "") })); }, onError: err,
   });
   const extract = useMutation({
-    mutationFn: () => apiPost<{ extracted: number; counts: Record<string, number>; text_layer: boolean }>("/sor-staging/extract", { file_id: info?.id, ...cfg }),
+    mutationFn: () => apiPost<{ extracted: number; counts: Record<string, number>; text_layer: boolean }>("/sor-staging/extract", { file_id: info?.id, sor_master_id: masterId, ...cfg }),
     onSuccess: (r) => { toast.success(`${r.extracted} records extracted to staging`); if (!r.text_layer) toast.warning("PDF looks scanned (no text layer) — few rows may be found"); refresh(); }, onError: err,
   });
   const patch = useMutation({
@@ -64,12 +69,25 @@ export default function SorStaging({ sources }: { sources: string[] }) {
     <div className="space-y-4" data-testid="sor-staging">
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-3 rounded-md border bg-white p-4 lg:col-span-2">
-          <p className="text-sm font-bold">1. Upload SOR file</p>
+          <p className="text-sm font-bold">1. SOR master record</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <Pick value={masterId} onChange={(v) => { setMasterId(v); const m = masters.data?.find((x) => x.id === v); if (m) setCfg((c) => ({ ...c, schedule: m.title, department: m.category })); }}
+              testid="sor-master-select" className="w-80" placeholder="Select SOR master (envelope)…"
+              options={(masters.data ?? []).map((m) => ({ value: m.id, label: `${m.record_no} · ${m.title} (${m.year})` }))} />
+            <Button size="sm" variant="outline" onClick={() => setMasterOpen(true)} data-testid="sor-master-new">+ Register new SOR</Button>
+          </div>
+          {master ? (
+            <p className="rounded-md border bg-slate-50 px-3 py-2 text-[11px] text-muted-foreground" data-testid="sor-master-summary">
+              <b className="text-foreground">{master.record_no}</b> · {master.authority}{master.state ? `, ${master.state}` : ""} · {master.category} · FY {master.year}
+              {master.revision ? ` · Rev ${master.revision}` : ""}{master.effective_date ? ` · effective ${master.effective_date}` : ""} · {master.item_count} items in library
+            </p>
+          ) : null}
+          <p className="pt-1 text-sm font-bold">2. Upload SOR file</p>
           <div className="flex flex-wrap items-center gap-2">
             <Input type="file" accept=".pdf,.xlsx,.xls,.csv" className="h-9 w-72" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setInfo(null); }} data-testid="sor-staging-file" />
             <Button size="sm" variant="outline" disabled={!file || analyze.isPending} onClick={() => analyze.mutate()} data-testid="sor-staging-analyze"><Upload className="mr-1 h-3.5 w-3.5" /> Upload & analyse</Button>
           </div>
-          <p className="pt-1 text-sm font-bold">2. Intelligent Parser Config</p>
+          <p className="pt-1 text-sm font-bold">3. Intelligent Parser Config</p>
           <div className="space-y-2 text-xs">
             {([
               ["preserve_hierarchy", "Preserve Hierarchy (4 → 4.1 → 4.1.1)", "Identifies sub-items with brackets e.g. 4.1.1(i), Roman numerals, and alphabetic tags."],
@@ -83,7 +101,7 @@ export default function SorStaging({ sources }: { sources: string[] }) {
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Save into SOR (schedule name)" value={cfg.schedule} onChange={(x) => setCfg({ ...cfg, schedule: x })} testid="sor-cfg-schedule" placeholder={sources[0] ?? "ISSR 2025 Road"} />
+            <Field label="Save into SOR (from master record)" value={cfg.schedule} onChange={(x) => setCfg({ ...cfg, schedule: x })} testid="sor-cfg-schedule" placeholder={sources[0] ?? "ISSR 2025 Road"} />
             <Field label="Department" value={cfg.department} onChange={(x) => setCfg({ ...cfg, department: x })} testid="sor-cfg-department" placeholder="Road" />
           </div>
           <Button disabled={!info || !cfg.schedule.trim() || extract.isPending} onClick={() => extract.mutate()} data-testid="sor-staging-extract">
@@ -168,6 +186,9 @@ export default function SorStaging({ sources }: { sources: string[] }) {
           </div>
         )}
       </div>
+      <SorMasterForm open={masterOpen} onClose={() => setMasterOpen(false)} nextNo={`SOR-${String((masters.data?.length ?? 0) + 1).padStart(4, "0")}`}
+        onSaved={(m, proceed) => { setMasterOpen(false); setMasterId(m.id); setCfg((c) => ({ ...c, schedule: m.title, department: m.category }));
+          if (proceed) setTimeout(() => document.querySelector<HTMLInputElement>('[data-testid="sor-staging-file"]')?.click(), 200); }} />
       <SorEditDialog open={!!editing} initial={editing ? toEdit(editing) : null} onClose={() => setEditing(null)} saving={patch.isPending} showStatus={false}
         onSave={(v) => editing && patch.mutate({ id: editing.id, body: { chapter: v.chapter, item_no: v.item_no, sub_item: v.sub_item, description: v.description, unit: v.unit, rate: v.rate, parent_code: v.parent_code, hierarchy_level: v.hierarchy_level } })} />
     </div>

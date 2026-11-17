@@ -868,7 +868,8 @@ class SorStagingPatch(BaseModel):
 
 class SorExtractRequest(BaseModel):
     file_id: str
-    schedule: str
+    sor_master_id: str = ""
+    schedule: str = ""
     department: str = ""
     preserve_hierarchy: bool = True
     merge_multiline: bool = True
@@ -879,3 +880,19 @@ class SorCommitRequest(BaseModel):
     ids: list[str] = []  # empty = all verified rows
     version: str = "1.0"
     effective_from: str = ""
+
+
+class SorMasterCreate(BaseModel):
+    title: str
+    authority: str
+    state: str = ""
+    department: str = ""
+    category: str
+    code: str = ""
+    year: str
+    revision: str = ""
+    publication_date: str = ""
+    effective_date: str = ""
+    region: str = ""
+    source_ref: str = ""
+    remarks: str = ""

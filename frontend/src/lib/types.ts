@@ -723,3 +723,9 @@ export interface SorStagingRow {
 }
 export interface SorStagingList { rows: SorStagingRow[]; counts: Record<string, number>; total: number }
 export interface SorFileInfo { id: string; file_name: string; size_mb: number; format: string; pages: number; rows: number; text_layer: boolean }
+
+export interface SorMaster {
+  id: string; record_no: string; title: string; authority: string; state: string; department: string; category: string; code: string;
+  year: string; revision: string; publication_date: string; effective_date: string; region: string; source_ref: string; remarks: string;
+  created_by: string; item_count: number;
+}
