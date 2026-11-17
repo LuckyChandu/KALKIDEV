@@ -23,7 +23,7 @@ from lib.doc_extract import (
     match_kind,
     match_score,
 )
-from models.erp import DocumentRec, clean
+from models.erp import BulkIds, DocumentRec, ReferenceItemCreate, clean
 
 router = APIRouter()
 
@@ -69,8 +69,39 @@ async def list_documents(project_id: str = "", user: dict[str, Any] = Depends(re
         if query and project_id not in query["project_id"]["$in"]:
             raise HTTPException(status_code=404, detail="Project not found")
         query = {"project_id": project_id}
-    rows = await db.documents.find(query).sort("created_at", -1).to_list(200)
+    rows = await db.documents.find({**query, "deleted": {"$ne": True}}).sort("created_at", -1).to_list(200)
     return [clean(r) for r in rows]
+
+
+@router.post("/documents/bulk-delete")
+async def bulk_delete_documents(body: BulkIds, user: dict[str, Any] = Depends(require("document:write"))):
+    """Soft delete: hidden from the list, file + extraction history kept for audit."""
+    if not body.ids:
+        raise HTTPException(status_code=422, detail="Select at least one document")
+    scope = await _scoped_doc_query(user)
+    res = await db.documents.update_many({**scope, "id": {"$in": body.ids}, "deleted": {"$ne": True}},
+                                         {"$set": {"deleted": True, "deleted_by": user["name"], "deleted_at": datetime.now().replace(tzinfo=None)}})
+    await db.audit_logs.insert_one({"id": str(uuid.uuid4()), "ts": datetime.now().replace(tzinfo=None), "user_id": user["id"],
+                                    "user_name": user["name"], "action": "delete", "entity": "document", "entity_id": "bulk",
+                                    "summary": f"Deleted {res.modified_count} documents (soft)"})
+    return {"deleted": res.modified_count}
+
+
+@router.post("/matches/{match_id}/remap-new")
+async def remap_to_new_reference(match_id: str, body: ReferenceItemCreate, user: dict[str, Any] = Depends(require("document:verify"))):
+    """Remap via the Edit SOR form: create the SOR item (or reuse same code in that schedule) and approve the match to it."""
+    if not await db.match_suggestions.find_one({"id": match_id}):
+        raise HTTPException(status_code=404, detail="Match suggestion not found")
+    if not body.item_code.strip() or not body.description.strip() or not body.source.strip():
+        raise HTTPException(status_code=422, detail="Item No., description and SOR are required")
+    ref = await db.reference_items.find_one({"item_code": body.item_code.strip(), "source": body.source.strip(), "active": {"$ne": False}})
+    if not ref:
+        ref = {**body.model_dump(), "id": str(uuid.uuid4()), "item_code": body.item_code.strip(), "source": body.source.strip(),
+               "base_rate": float(body.base_rate or 0), "active": True, "version": "1.0",
+               "rate_history": [{"rate": float(body.base_rate or 0), "changed_by": user["name"], "changed_at": datetime.now().isoformat()}],
+               "created_at": datetime.now().replace(tzinfo=None)}
+        await db.reference_items.insert_one(dict(ref))
+    return await approve_match(match_id, ref["id"], "", user)
 
 
 @router.post("/documents", response_model=DocumentRec)

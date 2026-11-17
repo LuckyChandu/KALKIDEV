@@ -12,8 +12,9 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { ReferenceItem } from "@/lib/types";
+import type { ReferenceItem, SorMaster } from "@/lib/types";
 import SorTools from "@/components/SorTools";
+import { Pick } from "@/components/Pick";
 
 export default function References() {
   const qc = useQueryClient();
@@ -119,10 +120,26 @@ export default function References() {
 
 function ReferenceForm({ onSaved }: { onSaved: () => void }) {
   const [form, setForm] = useState({ item_code: "", description: "", unit: "", base_rate: "", source: "DSR 2025", category: "General", department: "", chapter: "", year: "", authority: "" });
+  const [newSor, setNewSor] = useState(false);
+  const srcQ = useQuery({ queryKey: ["reference-sources"], queryFn: () => apiGet<string[]>("/references/sources") });
+  const mastersQ = useQuery({ queryKey: ["sor-masters"], queryFn: () => apiGet<SorMaster[]>("/sor-masters") });
+  const sorNames = Array.from(new Set([...(mastersQ.data ?? []).map((m) => m.title), ...(srcQ.data ?? [])]));
+  const pickSor = async (name: string) => {
+    const m = mastersQ.data?.find((x) => x.title === name);
+    const ex = (await apiGet<ReferenceItem[]>(`/references?source=${encodeURIComponent(name)}&limit=1`))[0];
+    setForm((f) => ({ ...f, source: name, department: m?.category || ex?.department || f.department, authority: m?.authority || ex?.authority || f.authority,
+      year: m?.year || ex?.year || f.year, chapter: ex?.chapter || f.chapter, category: ex?.category || f.category }));
+  };
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5"><Label>SOR name</Label><Input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} data-testid="reference-source-input" /></div>
+        <div className="space-y-1.5">
+          <Label>SOR name</Label>
+          {sorNames.length > 1 && !newSor ? (
+            <Pick value={form.source} onChange={(v) => (v === "__new" ? (setNewSor(true), setForm({ ...form, source: "" })) : pickSor(v))} testid="reference-source-select" className=""
+              options={[...sorNames.map((n) => ({ value: n, label: n })), { value: "__new", label: "+ New SOR name…" }]} />
+          ) : <Input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} data-testid="reference-source-input" />}
+        </div>
         <div className="space-y-1.5"><Label>Department</Label><Input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} data-testid="reference-department-input" placeholder="Building / Road …" /></div>
         <div className="space-y-1.5"><Label>Authority</Label><Input value={form.authority} onChange={(e) => setForm({ ...form, authority: e.target.value })} data-testid="reference-authority-input" /></div>
         <div className="space-y-1.5"><Label>Year</Label><Input value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} data-testid="reference-year-input" /></div>

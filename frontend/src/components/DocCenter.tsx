@@ -14,6 +14,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Empty, LoadingRows, StatusBadge } from "@/components/erp";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Pick } from "@/components/Pick";
+import SorEditDialog, { splitCode, type SorEditValues } from "@/components/SorEditDialog";
 import type { DocumentBundle, DocumentRec, ProjectRow, ReferenceItem } from "@/lib/types";
 
 const UPLOAD_TYPES = [
@@ -119,6 +122,25 @@ export default function DocCenter({ projectId }: { projectId?: string }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [matchFilter, setMatchFilter] = useState("all");
+  const [sorEdit, setSorEdit] = useState<{ matchId: string; values: SorEditValues } | null>(null);
+  const [remapSource, setRemapSource] = useState("");
+  const srcList = useQuery({ queryKey: ["reference-sources"], queryFn: () => apiGet<string[]>("/references/sources") });
+  const delDocs = useMutation({
+    mutationFn: () => apiPost<{ deleted: number }>("/documents/bulk-delete", { ids: [...sel] }),
+    onSuccess: (r) => { toast.success(`${r.deleted} documents deleted`); setSel(new Set()); setSelectedId(null); invalidate(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const remapNew = useMutation({
+    mutationFn: ({ matchId, v }: { matchId: string; v: SorEditValues }) => apiPost<DocumentBundle>(`/matches/${matchId}/remap-new`, {
+      item_code: `${v.item_no.trim()}${v.sub_item.trim()}`, description: v.description, unit: v.unit, base_rate: Number(v.rate) || 0,
+      source: remapSource || srcList.data?.[0] || "", chapter: v.chapter, parent_code: v.parent_code, is_heading: v.hierarchy_level === "chapter",
+      category: v.chapter || "General", department: "", year: "", authority: "" }),
+    onSuccess: () => { toast.success("SOR item saved & linked to the document item"); setSorEdit(null); setRemapFor(null); invalidate(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const reject = useMutation({
     mutationFn: (id: string) => apiPost<DocumentBundle>(`/matches/${id}/reject?reason=${encodeURIComponent("Rejected during verification")}`),
     onSuccess: () => {
@@ -190,8 +212,16 @@ export default function DocCenter({ projectId }: { projectId?: string }) {
       {docs.isLoading ? <LoadingRows /> : docs.data && docs.data.length ? (
         <div className="rounded-lg border bg-white" data-testid="documents-table">
           <Table>
+            {can("document:write") ? (
+              <caption className="caption-top px-3 py-2 text-left">
+                <Button size="sm" variant="destructive" disabled={!sel.size || delDocs.isPending} data-testid="doc-delete-selected"
+                  onClick={() => { if (window.confirm(`Delete ${sel.size} document(s)?`)) delDocs.mutate(); }}>Delete selected ({sel.size})</Button>
+              </caption>
+            ) : null}
             <TableHeader>
               <TableRow className="bg-[#F1F5F9]">
+                <TableHead className="w-8"><Checkbox checked={!!docs.data?.length && docs.data.every((d) => sel.has(d.id))} data-testid="doc-select-all"
+                  onCheckedChange={(c) => setSel(c ? new Set(docs.data?.map((d) => d.id)) : new Set())} /></TableHead>
                 <TableHead>Document</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Items</TableHead>
@@ -204,6 +234,8 @@ export default function DocCenter({ projectId }: { projectId?: string }) {
             <TableBody>
               {docs.data.map((d) => (
                 <TableRow key={d.id} className="cursor-pointer" data-testid={`doc-row-${d.id}`} onClick={() => setSelectedId(d.id)}>
+                  <TableCell onClick={(e) => e.stopPropagation()}><Checkbox checked={sel.has(d.id)} data-testid={`doc-check-${d.id}`}
+                    onCheckedChange={(c) => setSel((p) => { const n = new Set(p); if (c) n.add(d.id); else n.delete(d.id); return n; })} /></TableCell>
                   <TableCell>
                     <p className="font-medium">{d.title}</p>
                     <p className="text-xs text-muted-foreground">{d.filename} · {d.project_name || "Unlinked"}</p>
@@ -286,11 +318,15 @@ export default function DocCenter({ projectId }: { projectId?: string }) {
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reference matches — verify each suggestion</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Reference matches — verify each suggestion</p>
+                  <Pick value={matchFilter} onChange={setMatchFilter} testid="match-filter" className="w-40" options={[
+                    { value: "all", label: "All" }, { value: "pending", label: "Pending" }, { value: "approved", label: "Linked / approved" }, { value: "rejected", label: "Rejected list" }]} />
+                </div>
                 <div className="max-h-[620px] space-y-2 overflow-auto pr-1" data-testid="doc-matches-list">
                   {bundle.data.items.map((it) => {
                     const m = it.match;
-                    if (!m) return null;
+                    if (!m || (matchFilter !== "all" && m.status !== matchFilter)) return null;
                     return (
                       <div key={m.id} className="rounded-md border p-3" data-testid={`match-row-${m.id}`}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -324,6 +360,14 @@ export default function DocCenter({ projectId }: { projectId?: string }) {
                         </div>
                         {remapFor === m.id && (
                           <div className="mt-2 space-y-1.5 rounded-md border bg-[#F8FAFC] p-2">
+                            <div className="flex flex-wrap items-end gap-2">
+                              <Pick label="Save into SOR" value={remapSource || srcList.data?.[0] || ""} onChange={setRemapSource} testid={`remap-source-${m.id}`} className="w-56 space-y-1"
+                                options={(srcList.data ?? []).map((x) => ({ value: x, label: x }))} />
+                              <Button size="xs" data-testid={`remap-edit-form-${m.id}`} onClick={() => { const [no, sub] = splitCode(it.item_code || ""); setSorEdit({ matchId: m.id, values: {
+                                chapter: "", item_no: no, sub_item: sub, description: it.description, unit: it.unit || "", rate: it.rate ? String(it.rate) : "",
+                                parent_code: "", hierarchy_level: "main", validation_status: "verified" } }); }}>Open Edit SOR form</Button>
+                              <span className="text-[11px] text-muted-foreground">or pick an existing item below</span>
+                            </div>
                             <Input placeholder="Search SOR / DSR descriptions…" value={remapSearch} onChange={(e) => setRemapSearch(e.target.value)} data-testid={`remap-search-${m.id}`} />
                             <div className="max-h-40 space-y-1 overflow-auto">
                               {refs.data?.map((r) => (
@@ -345,6 +389,8 @@ export default function DocCenter({ projectId }: { projectId?: string }) {
           </CardContent>
         </Card>
       )}
+      <SorEditDialog open={!!sorEdit} initial={sorEdit?.values ?? null} onClose={() => setSorEdit(null)} saving={remapNew.isPending}
+        onSave={(v) => sorEdit && remapNew.mutate({ matchId: sorEdit.matchId, v })} />
     </div>
   );
 }

@@ -31,7 +31,8 @@ export default function SorMasterForm({ open, onClose, onSaved, nextNo }: { open
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  const ok = f.title.trim() && f.authority.trim() && f.year.trim() && f.category;
+  const missing = [!f.title.trim() && "SOR Title", !f.authority.trim() && "Issuing Authority", !f.year.trim() && "Financial Year", !f.category && "Category"].filter(Boolean);
+  const go = (proceed: boolean) => (missing.length ? toast.error(`Please fill: ${missing.join(", ")}`) : save.mutate(proceed));
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl" data-testid="sor-master-dialog">
@@ -62,8 +63,8 @@ export default function SorMasterForm({ open, onClose, onSaved, nextNo }: { open
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} data-testid="sor-master-cancel">Cancel</Button>
-          <Button variant="outline" disabled={!ok || save.isPending} onClick={() => save.mutate(false)} data-testid="sor-master-save">Save Master Record</Button>
-          <Button disabled={!ok || save.isPending} onClick={() => save.mutate(true)} data-testid="sor-master-save-proceed">{save.isPending ? "Saving & analysing…" : file ? "Save & Analyse File" : "Save & Proceed to Upload"}</Button>
+          <Button variant="outline" disabled={save.isPending} onClick={() => go(false)} data-testid="sor-master-save">Save Master Record</Button>
+          <Button disabled={save.isPending} onClick={() => go(true)} data-testid="sor-master-save-proceed">{save.isPending ? "Saving & analysing…" : file ? "Save & Analyse File" : "Save & Proceed to Upload"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

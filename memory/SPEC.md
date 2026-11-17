@@ -52,3 +52,9 @@ Cookie session (`/api/auth/login|logout|me`). 14 roles, RBAC in `backend/lib/aut
 - SOR page layout: the old flat register table + search on /references was removed (user request); page = header actions (Upload format / Import schedule / Add item) + SOR master tools only. SOR tools load all active items (inactive/deleted hidden).
 - **SOR master records** (`sor_masters`, GET/POST /api/sor-masters; SorMasterForm.tsx): 'Register Master Schedule of Rates' envelope (auto SOR-0001, title*, authority*, state, department/wing, category* [Building…Other], code, FY*, revision, publication/effective date, region, gazette/source ref, remarks); duplicate title 409. Staging step 1 selects/creates the master (Save & Proceed opens file picker); extract uses master title as schedule + category as department; commit stamps items with sor_master_id, authority, year, state, region, revision as version and master effective date.
 - Register-SOR popup also holds the file upload (step 2): 'Save & Analyse File' saves the master, analyses the file and shows its details in staging.
+
+## SOR ↔ Documents verification (latest)
+- Register Master SOR popup: "Save Master Record" / "Save & Proceed to Upload" active; Save & Proceed also uploads+analyses the attached file.
+- Add reference item: SOR name is a dropdown of existing SOR sources/masters; authority/year/department auto-fill on selection.
+- Documents & AI Match Verification: per-row checkbox + select-all + "Delete selected" (POST /api/documents/bulk-delete, 422 on empty list).
+- Match actions: Approve (links reference), Reject (moves to rejected list), Remap → search existing refs OR "Edit SOR Item Record" dialog → POST /api/matches/{id}/remap-new creates/reuses the SOR item in the chosen schedule and approves the match.
